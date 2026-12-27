@@ -762,13 +762,13 @@ lists that make it, stop the writer where one is missing.
 | [`beyond-ascii`](beyond-ascii.json) | 596 | A character beyond ASCII in each place |
 | [`no-utf8`](no-utf8.json) | 45 | Octets that are no UTF-8 |
 | [`first-fault`](first-fault.json) | 400 | Two faults, the first refused |
-| [`imports`](imports.json) | 424 | The imports' issues' tables, as fields, and the texts that open like a special value |
+| [`imports`](imports.json) | 484 | The imports' issues' tables, as fields, and the texts that open like a special value |
 | [`minimums`](minimums.json) | 18 | RFC 9651's least sizes, and one past |
 | [`writes`](writes.json) | 186 | Values written, rounded and in order |
 | [`write-refusals`](write-refusals.json) | 222 | Values the writer refuses, and the first of two faults |
 | [`sampled`](sampled.json) | 450 | Values at random, written and read back, and texts changed |
 | [`choice-length-limit`](choice-length-limit.json) | 58 | `max_length` and `min_length`; the choice is this README's, The options |
-| Total | 8,884 | |
+| Total | 8,944 | |
 
 ## The tools
 

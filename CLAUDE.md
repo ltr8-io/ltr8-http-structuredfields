@@ -20,10 +20,10 @@ here.
 The hub is made, and its first corpus is proposed in `conformance/cases/`, with the HTTP working
 group's tests carried in `conformance/structured-field-tests/`. The Java port has its first
 implementation on its `main`, not released, at `139e9da`: it reads every case of the suite at
-`9b1b2bc`, 8,659, and declares no capability it lacks. The suite holds 8,884 cases, the 225 of
+`9b1b2bc`, 8,659, and declares no capability it lacks. The suite holds 8,944 cases, the 285 of
 `imports.number-start.*` among them (ltr8-io/ltr8-http-structuredfields#8). The Java's `main`, and
 its pull request ltr8-io/ltr8-http-structuredfields-java#5 onto ltr8-number's formats, each pass all
-8,884 when pointed at them; the `SUITE_PIN` of neither has moved. It builds against ltr8-number,
+8,944 when pointed at them; the `SUITE_PIN` of neither has moved. It builds against ltr8-number,
 ltr8-datetime and ltr8-bytes at commits of their ports' `main` (its `DEPENDENCY_PINS`), so it is
 released after they are. Nothing is released. Where the Java had to choose under a point not ruled,
 its choice is the writer's and awaits the owner, and `docs/surface.md` says which. The open

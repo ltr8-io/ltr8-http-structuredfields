@@ -23,8 +23,9 @@ canonical text is the text written. A test that can fail is answered as ``../cas
 choices, decides it.
 
 Before any family is made, ``ANCHORS``, texts with the answers stated for them by hand, stop the
-writer where the two means answer otherwise: a fault put into both at once. After the families are
-made, ``needed`` names the classes each family must hold, apart from the lists that make its cases,
+writer where the two means answer otherwise: a fault put into both at once. ``SCAN_ANCHORS`` stop
+it where ``imports.py``'s model of ltr8-number's scan answers otherwise than that library's grammar,
+before the map turns the answer into this library's. After the families are made, ``needed`` names the classes each family must hold, apart from the lists that make its cases,
 so that a class or a family dropped stops the writer.
 
 ``steps.py`` reads once more for each choice of The choices it can make the other way; a case whose
@@ -2011,6 +2012,13 @@ NUMBER_START_PLACES = (
     ("inner-parameter", "list", "(1);a={}"),
     ("member-parameter", "dictionary", "a=1;b={}"),
 )
+# Places added after the cases above, so that no id of theirs moves: a parameter of a member with
+# no value, a parameter of an Inner List's item, and an Inner List as a member's value.
+NUMBER_START_MORE_PLACES = (
+    ("bare-member-parameter", "dictionary", "a;b={}"),
+    ("inner-item-parameter", "list", "(1;a={})"),
+    ("member-inner", "dictionary", "a=({})"),
+)
 
 
 def number_start(w: Suite) -> None:
@@ -2022,6 +2030,8 @@ def number_start(w: Suite) -> None:
     w.read(cases, "imports.number-start.octets.1", "item", b"-.inf\xff")
     w.read(cases, "imports.number-start.octets.2", "list", b"1, -.inf\x80")
     w.read(cases, "imports.number-start.octets.3", "dictionary", b"a=-.infinity\xc0")
+    for place, fmt, form in NUMBER_START_MORE_PLACES:
+        each(w, cases, f"imports.number-start.{place}", fmt, [form.format(t) for t in NUMBER_START])
 
 
 MAKERS = (
@@ -2233,6 +2243,25 @@ OPTION_ANCHORS = [
     ("item", b"a\x80\xbf", {"min_length": 3, "max_length": 3}, "NOT_ASCII"),
 ]
 
+# ltr8-number's scan itself, as ``imports.py`` models it under this library's settings, before the
+# map: the text, where the scan begins, and its refusal. Each is what a scan with ltr8-number's
+# grammar answers, so that a model of the scan that the map's rows would hide stops the writer: a
+# special value left out by the switches is refused at the number's start, and a text that only
+# opens like one is refused where the grammar stops. ltr8-number's suite states the first for
+# ``scan`` (choice-leading-zeros.scan.both.json.170, under allow_leading_zeros and refuse_exponent);
+# the second, the fourth and the fifth for its ``number`` read, which refuses them as the scan does
+# (choice-special-values.off.number.strict.5 and .8, choice-complex.real.strict.number.15); and
+# nothing of ``-.infi``, which its grammar refuses at the ``.``.
+SCAN_ANCHORS = [
+    ("-.inf", 0, ("INFINITY", 0)),
+    ("-.infinity", 0, ("INFINITY", 0)),
+    ("-.infi", 0, ("CHARACTER", 1)),
+    ("-.nan", 0, ("CHARACTER", 1)),
+    ("-.5", 0, ("CHARACTER", 1)),
+    ("a=-.inf", 2, ("INFINITY", 2)),
+    ("1, -.infx", 3, ("INFINITY", 3)),
+]
+
 
 def anchors() -> None:
     """Stops the writer unless each anchor is what both derivations answer: run before any
@@ -2256,6 +2285,10 @@ def anchors() -> None:
                     )
             elif got[0] != "accepted" or steps.write(fmt, got[1]) != stated:
                 raise SystemExit(f"the anchor {fmt} {text!r}: {name} answers {got}, not {stated!r}")
+    for text, start, stated in SCAN_ANCHORS:
+        got = imports.scan(text, start)
+        if got != stated:
+            raise SystemExit(f"the scan's anchor {text!r} at {start}: {got}, not {stated}")
     for fmt, value, stated in WRITTEN_ANCHORS:
         for name, got in (
             ("steps", write_answer(fmt, value)),
@@ -2305,9 +2338,25 @@ def classes(family: lc.Family) -> set[tuple]:
         if name == "imports":
             longest = max(map(len, re.findall(r"[0-9]+", text)), default=0)
             found.add(("run", text.startswith("@"), longest))
-            if "-.inf" in text:
+            if scan_starts(fmt, re.split(r"[^\x00-\x7f]", text)[0]):
                 found.add(("number-start", fmt, verdict))
     return found
+
+
+def scan_starts(fmt: str, text: str) -> bool:
+    """Whether ``steps.py``, reading ``text``, hands ltr8-number's scan a range it refuses at its
+    start, the first row of the map. A case beyond ASCII is judged by its text before the first
+    character past it, which is what the scan would have been handed but for that character."""
+    starts = []
+
+    def note(kind: str, s: str, start: int, outcome: tuple) -> None:
+        if kind == "number":
+            answer, k = imports.scan(s, start)
+            if answer != "end" and k == start:
+                starts.append(start)
+
+    first(steps.read, fmt, text, frozenset(), note)
+    return bool(starts)
 
 
 SWEPT = {
