@@ -3,8 +3,10 @@ every setting ``../cases/README.md``, The imports, names, the range of the text 
 the map from its refusal to this library's reason and index.
 
 - ltr8-number's ``scan`` (ltr8-io/ltr8-number#71 and #72), under ``NUMBER``: the longest prefix
-  some number begins with, refused at a bound and not ended before it. It is handed the text from
-  the bare item's first character to the text's end, and holds no length. The value is then read
+  some number begins with, refused at a bound and not ended before it, and refused at its start
+  where a scan that read the special values would end after one (ltr8-io/ltr8-number#82). It is
+  handed the text from the bare item's first character to the text's end, and holds no length.
+  The value is then read
   by ltr8-number's ``int64`` or ``decimal`` read of the range the scan ends, under the same
   settings and its ``max_length`` of 128, which no range the bounds admit reaches.
 - ltr8-number's writer of an exact decimal to places (ltr8-io/ltr8-number#72, points 7 to 10).
@@ -106,13 +108,34 @@ def is_number(text: str, settings: dict) -> bool:
     return not point or (bool(fraction) and set(fraction) <= DIGITS)
 
 
+def special(s: str, i: int, settings: dict) -> str | None:
+    """The special value that opens ``s[i:]``, ``"NAN"`` or ``"INFINITY"``, as a scan with
+    ``allow_special_values`` set, every other option as it is, would end after it; None where none
+    does. ``special = [lead] (".inf" / ".infinity") / ".nan"``: ``.nan`` takes no sign, and a scan
+    that has read ``.infi`` goes on to ``.infinity`` or is refused."""
+    j = i
+    if s[j : j + 1] == "-" or (s[j : j + 1] == "+" and settings.get("allow_plus_sign")):
+        j += 1
+    if s.startswith(".nan", j) and j == i:
+        return "NAN"
+    if not s.startswith(".inf", j):
+        return None
+    if s[j + 4 : j + 5] != "i" or s.startswith(".infinity", j):
+        return "INFINITY"
+    return None
+
+
 def scan(s: str, i: int, settings: dict = NUMBER) -> tuple[str, int]:
-    """``scan`` from ``i``: ("end", E), or its refusal ("CHARACTER" or "END", index)."""
+    """``scan`` from ``i``: ("end", E), or its refusal ("CHARACTER" or "END", index), or a special
+    value the switches leave out, ("NAN" or "INFINITY", i)."""
     p = viable(s, i, settings, bounded=True)
     if viable(s, i, settings, bounded=False) > p:
         return "CHARACTER", p
     if is_number(s[i:p], settings):
         return "end", p
+    value = None if settings.get("allow_special_values") else special(s, i, settings)
+    if value:
+        return value, i
     return ("END", p) if p == len(s) else ("CHARACTER", p)
 
 
@@ -126,8 +149,10 @@ def number(s: str, i: int, settings: dict = NUMBER) -> tuple:
         if set(text) & set(".eE"):
             return "read", k, {"decimal": canonical(Decimal(text))}
         return "read", k, {"integer": str(int(text))}
+    # The rows of the map, in their order: the first that holds gives the reason and the index.
+    if k == i:
+        return "refused", "NUMBER_DIGIT", i + 1
     before, at = s[k - 1], s[k : k + 1]
-    # The rows of the map, in their order: the first that holds gives the reason.
     if before == "-":
         return "refused", "NUMBER_DIGIT", k
     if before == ".":

@@ -1357,8 +1357,9 @@ def imported(w: Suite) -> None:
     cases = w.family(
         "imports",
         "The texts of the issues that give this library its imports, ltr8-io/ltr8-number#72's"
-        " numbers, ltr8-io/ltr8-bytes#55's base64 and ltr8-io/ltr8-datetime#58's counts, as"
-        " RFC 9651 fields, each answered as the import's refusal maps to this library's.",
+        " numbers, ltr8-io/ltr8-bytes#55's base64 and ltr8-io/ltr8-datetime#58's counts, and"
+        " the texts ltr8-number's scan refuses at the number's start, as RFC 9651 fields, each"
+        " answered as the import's refusal maps to this library's.",
     )
     numbers = [
         "123456789012345",
@@ -1968,6 +1969,58 @@ def long_runs(w: Suite) -> None:
         w.read(cases, f"imports.long-base64.{n}", "item", ":" + "A" * n + ":")
 
 
+# Texts that open like a special value of ltr8-number's grammar, which RFC 9651 does not read: the
+# first seven a scan with allow_special_values would end after, so that ltr8-number's scan refuses
+# them at the number's start (ltr8-io/ltr8-http-structuredfields#8); the rest refused by it as any
+# other text, or never handed to it.
+NUMBER_START = (
+    "-.inf",
+    "-.infinity",
+    "-.infx",
+    "-.inf5",
+    "-.infinity5",
+    "-.infinityx",
+    "-.info",
+    "-.in",
+    "-.i",
+    "-.infi",
+    "-.infinit",
+    "-.nan",
+    "-.INF",
+    "-.5",
+    "-.",
+    "-",
+    ".inf",
+    ".nan",
+    "+.inf",
+    "@-.inf",
+)
+NUMBER_START_PLACES = (
+    ("item", "item", "{}"),
+    ("spaced", "item", "  {}"),
+    ("list-first", "list", "{}, 1"),
+    ("list-later", "list", "1,\t{}"),
+    ("inner-first", "list", "({} 1)"),
+    ("inner-later", "list", "(1  {})"),
+    ("dictionary", "dictionary", "a={}"),
+    ("dictionary-later", "dictionary", "b=1, a={}"),
+    ("parameter", "item", "x;a={}"),
+    ("inner-parameter", "list", "(1);a={}"),
+    ("member-parameter", "dictionary", "a=1;b={}"),
+)
+
+
+def number_start(w: Suite) -> None:
+    cases = w.imports_cases
+    for place, fmt, form in NUMBER_START_PLACES:
+        each(w, cases, f"imports.number-start.{place}", fmt, [form.format(t) for t in NUMBER_START])
+    w.read(cases, "imports.number-start.beyond.1", "item", "-.inf\u00e9")
+    w.read(cases, "imports.number-start.beyond.2", "list", "1, -.infinity\u00e9")
+    w.read(cases, "imports.number-start.octets.1", "item", b"-.inf\xff")
+    w.read(cases, "imports.number-start.octets.2", "list", b"1, -.inf\x80")
+    w.read(cases, "imports.number-start.octets.3", "dictionary", b"a=-.infinity\xc0")
+
+
 MAKERS = (
     working_group,
     rfc_examples,
@@ -1997,6 +2050,7 @@ MAKERS = (
     sampled,
     length_limit,
     long_runs,
+    number_start,
 )
 
 
@@ -2041,6 +2095,15 @@ ANCHORS = [
     ("item", "1.230", "1.23"),
     ("item", "-0", "0"),
     ("item", "-0.0", "0.0"),
+    ("item", "-.inf", ("NUMBER_DIGIT", 1)),
+    ("item", "-.infinity", ("NUMBER_DIGIT", 1)),
+    ("dictionary", "a=-.inf", ("NUMBER_DIGIT", 3)),
+    ("list", "1, (2 -.infx)", ("NUMBER_DIGIT", 7)),
+    ("item", "x;k=-.inf5", ("NUMBER_DIGIT", 5)),
+    ("item", "-.infinit", ("NUMBER_DIGIT", 1)),
+    ("item", "-.nan", ("NUMBER_DIGIT", 1)),
+    ("item", ".inf", ("BARE_ITEM", 0)),
+    ("item", "-.inf\u00e9", ("NOT_ASCII", 5)),
     ("list", "1.5.4", ("SEPARATOR", 3)),
     ("item", '"a\x01"', ("STRING_CHARACTER", 2)),
     ("item", '"\\a"', ("STRING_ESCAPE", 2)),
@@ -2239,6 +2302,8 @@ def classes(family: lc.Family) -> set[tuple]:
         if name == "imports":
             longest = max(map(len, re.findall(r"[0-9]+", text)), default=0)
             found.add(("run", text.startswith("@"), longest))
+            if "-.inf" in text:
+                found.add(("number-start", fmt, verdict))
     return found
 
 
@@ -2381,6 +2446,9 @@ def needed() -> dict[str, set[tuple]]:
         )
     }
     out["imports"] = {("run", date, n) for date in (True, False) for n in RUNS}
+    out["imports"] |= {("number-start", f, "NUMBER_DIGIT") for f in FORMATS}
+    out["imports"] |= {("number-start", "item", "NOT_ASCII")}
+    out["imports"] |= {("octets", f, "NOT_ASCII") for f in FORMATS}
     out["no-utf8"] = {("octets", f, "NOT_ASCII") for f in FORMATS}
     out["writes"] = {("kind", k) for k in BARE_KINDS} | {("verdict", f, "written") for f in FORMATS}
     out["write-refusals"] = {("verdict", f, r) for f in FORMATS for r in WRITE_REASONS}
