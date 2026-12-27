@@ -5,7 +5,8 @@ limits; its table of the working group's tests against the files carried in
 ``../structured-field-tests/``, and those files against the digests ``SOURCES.txt`` gives; that
 the suite is as ``write_cases.py`` writes it, with no file it does not write; that the README's
 table of choices names, row by row, exactly the cases ``write_cases.choices`` finds resting on each;
-and that its table of the writer's reasons lists each, those no case states among them.
+that its table of the writer's reasons lists each, those no case states among them; and that both
+writers refuse for the reasons listed and no other, each that no case states past its bound alone.
 Exits 1 on any fault, naming each.
 
 usage: check.py [--cases DIR]
@@ -17,7 +18,9 @@ writer: it is how a copy with planted faults is checked.
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
+import inspect
 import re
 import sys
 from pathlib import Path
@@ -27,6 +30,8 @@ sys.path.insert(0, str(HERE))
 
 import httpwg  # noqa: E402
 import ltr8cases as lc  # noqa: E402
+import machine  # noqa: E402
+import steps  # noqa: E402
 import write_cases  # noqa: E402
 
 INT64 = 2**63
@@ -174,6 +179,99 @@ def writer_faults(readme: Path) -> list[str]:
     ]
 
 
+# The writer's reasons no case states, each with its bound: the figure, the name of the constant
+# that holds it in steps.py and in machine.py, the bare item of n octets, and its text.
+UNSTATED_BOUNDS = {
+    "BYTE_SEQUENCE_SIZE": (
+        134_217_728,
+        "BYTE_SEQUENCE_MOST",
+        lambda n: {"byte_sequence": "00" * n},
+        lambda n: ":" + base64.b64encode(bytes(n)).decode("ascii") + ":",
+    ),
+}
+SMALL = 3  # the bound each writer is held to for the run, in place of its own
+
+
+def places(bare: dict) -> list[tuple[str, object]]:
+    """A bare item where a value can hold one: an Item, a parameter, a List's member, an Inner
+    List's item and a Dictionary's member."""
+    one = write_cases.item(bare)
+    return [
+        ("item", one),
+        ("item", write_cases.item({"integer": "1"}, [("a", bare)])),
+        ("list", [one]),
+        ("list", [{"inner_list": [one], "parameters": []}]),
+        ("dictionary", [{"key": "a", "value": one}]),
+    ]
+
+
+GIVEN = {
+    "steps.py": (lambda: inspect.getsource(steps.Writer), r'Refused\("([A-Z0-9_]+)", None\)'),
+    "machine.py": (lambda: inspect.getsource(machine), r'Stop\("([A-Z0-9_]+)"\)'),
+}
+
+
+def bound_faults(readme: Path) -> list[str]:
+    """Both writers against the README's writer's reasons: each refuses for the reasons listed and
+    no other. Each reason no case states has a bound, a figure both writers hold and the README's
+    row states; with the bound set small for the run, each writes a value at it, as the other does,
+    and refuses one past it for that reason, wherever the value stands."""
+    listed = set(write_cases.WRITE_REASONS) | set(write_cases.UNSTATED_WRITE_REASONS)
+    faults = []
+    for name, (source, refusal) in GIVEN.items():
+        given = set(re.findall(refusal, source()))
+        faults += [
+            f"{name}: the writer gives {r}, which is not listed" for r in sorted(given - listed)
+        ]
+        faults += [
+            f"{name}: the writer never gives {r}, which is listed" for r in sorted(listed - given)
+        ]
+    unstated = set(write_cases.UNSTATED_WRITE_REASONS)
+    faults += [
+        f"check.py: {r} is listed with no bound to hold it to"
+        for r in sorted(unstated - set(UNSTATED_BOUNDS))
+    ]
+    faults += [
+        f"check.py: {r} has a bound and is not listed"
+        for r in sorted(set(UNSTATED_BOUNDS) - unstated)
+    ]
+    stated = set(write_cases.READ_REASONS) | set(write_cases.WRITE_REASONS)
+    faults += [f"check.py: {r} is no case's and a case's reason" for r in sorted(unstated & stated)]
+    lines = readme.read_text(encoding="utf-8").splitlines()
+    rows = {}
+    for line in lines[lines.index(WRITER_TABLE) + 2 :] if WRITER_TABLE in lines else []:
+        if not line.startswith("|"):
+            break
+        rows.update(dict.fromkeys(lc.names_in(line.split("|")[1])[:1], line))
+    for reason, (figure, constant, bare, text) in UNSTATED_BOUNDS.items():
+        if f"{figure:,}" not in rows.get(reason, ""):
+            faults.append(f"README.md: the row of {reason} does not state {figure:,}")
+        modules = (steps, machine)
+        held = [getattr(m, constant, None) for m in modules]
+        faults += [
+            f"{m.__name__}.py: {constant} is {value}, not {figure}"
+            for m, value in zip(modules, held, strict=True)
+            if value != figure
+        ]
+        try:
+            for m in modules:
+                setattr(m, constant, SMALL)
+            for n in (SMALL, SMALL + 1):
+                for fmt, value in places(bare(n)):
+                    one = write_cases.write_answer(fmt, value)
+                    other = write_cases.machine_write(fmt, value)
+                    want = ("refused", reason) if n > SMALL else ("written", one[1])
+                    if one != want or other != want or (n == SMALL and text(n) not in one[1]):
+                        faults.append(
+                            f"{reason}: a {fmt} of {n} octets under a bound of {SMALL}: steps.py"
+                            f" answers {one}, machine.py {other}"
+                        )
+        finally:
+            for m, value in zip(modules, held, strict=True):
+                setattr(m, constant, value)
+    return faults
+
+
 def section(lines: list[str], heading: str) -> list[str]:
     if heading not in lines:
         return []
@@ -256,7 +354,7 @@ def main() -> None:
     args = parser.parse_args()
     cases = args.cases or HERE.parent / "cases"
     faults = case_faults(cases) + working_group_faults(cases / "README.md")
-    faults += writer_faults(cases / "README.md")
+    faults += writer_faults(cases / "README.md") + bound_faults(cases / "README.md")
     if not args.cases:
         faults += choice_faults(cases / "README.md") + stray_faults(cases)
     for fault in faults:

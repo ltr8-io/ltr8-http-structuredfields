@@ -291,7 +291,8 @@ The suite's commands, from `conformance/tools/`:
 
 ```bash
 python3 write_cases.py --check   # the suite is as the writer writes it, with no stray file
-python3 check.py                 # the contract, the shapes, the tables, the digests and the choices
+python3 check.py                 # the contract, the shapes, the tables, the digests, the choices,
+                                 # and both writers against the writer's reasons
 ruff check --config ruff.toml . && ruff format --config ruff.toml --check .
 ```
 

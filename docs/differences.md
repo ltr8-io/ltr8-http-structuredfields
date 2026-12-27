@@ -14,7 +14,7 @@ A port declares each capability of the suite it lacks, and its reader skips exac
 declaration marks. The suite's README lists them under The capabilities: `octets`,
 `lone_surrogates`, and each reason of the writer, `KEY`, `INTEGER_RANGE`, `DECIMAL_RANGE`,
 `STRING_CHARACTER`, `TOKEN`, `DATE_RANGE` and `DISPLAY_STRING_SCALAR`. The writer's
-`BYTE_SEQUENCE_LENGTH` is no capability: no case states it, so no port declares it, and a
+`BYTE_SEQUENCE_SIZE` is no capability: no case states it, so no port declares it, and a
 declaration of it would mark no case. Each host of the five languages makes a value of 134,217,729
 octets, on a 32-bit platform or wider: a Java array holds up to 2^31 - 1, and a JavaScript
 `Uint8Array`, a Python `bytes`, a Go slice and a Rust `Vec<u8>` each hold more. A port whose host
@@ -45,6 +45,8 @@ None.
 - **A value is judged as it is made.** The Java refuses a value RFC 9651 section 4.1 could not
   write when the caller makes it, with `StructuredFieldValueException` and one of the writer's
   seven reasons, so that a value that exists can always be written; its `toString()` is the text.
+  The Java's `main` makes a Byte Sequence of any number of octets: the eighth reason,
+  `BYTE_SEQUENCE_SIZE`, is not yet in it (`surface.md`, The questions).
   Its reader asks a write case by making the value. The writer's refusal is no
   `StructuredFieldParserException`, the sealed base of a read's refusals, as point 6 of the first
   issue proposes; it awaits the owner.

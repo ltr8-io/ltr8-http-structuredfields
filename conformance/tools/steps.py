@@ -29,8 +29,9 @@ BASE64 = ALPHA + DIGIT + "+/"
 LOWER_HEX = DIGIT + "abcdef"
 SEXTET = {c: k for k, c in enumerate(BASE64)}
 INTEGER_MAX = 999_999_999_999_999
-# The most octets a Byte Sequence made may hold: ltr8-bytes' greatest max_length, which bounds its
-# write. Section 4.1.8 refuses none; the bound is the library's own.
+# The most octets a Byte Sequence made may hold. Section 4.1.8 refuses none: the bound is this
+# library's own (ltr8-io/ltr8-http-structuredfields#9), and its figure ltr8-bytes' greatest
+# max_length, 128 MiB. check.py holds it to machine.py's and to the README's.
 BYTE_SEQUENCE_MOST = 134_217_728
 # The RFC's minimums, which a reading the other way of "no bound" holds the text to.
 MINIMUMS = {
@@ -659,7 +660,7 @@ class Writer:
 
     def byte_sequence(self, value: str) -> str:
         if len(value) // 2 > BYTE_SEQUENCE_MOST:
-            raise Refused("BYTE_SEQUENCE_LENGTH", None)
+            raise Refused("BYTE_SEQUENCE_SIZE", None)
         octets = bytes.fromhex(value)
         output = ":"
         for k in range(0, len(octets), 3):

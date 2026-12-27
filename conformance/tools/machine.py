@@ -291,7 +291,7 @@ def read_octets(field_type: str, data: bytes) -> dict | list:
 
 CONTEXT = Context(prec=4000)
 THOUSANDTH = Decimal("0.001")
-BYTE_SEQUENCE_MOST = 128 * 1024 * 1024  # octets; ltr8-bytes' greatest max_length
+BYTE_SEQUENCE_MOST = 128 * 1024 * 1024  # octets, this library's bound; ltr8-bytes' figure
 SURROGATE = re.compile(r"[\ud800-\udfff]")
 ESCAPED = {**{b: f"%{b:02x}" for b in range(256) if b < 0x20 or b > 0x7E or b in b'%"'}}
 
@@ -363,7 +363,7 @@ def bare_text(b: dict) -> str:
     if kind == "byte_sequence":
         octets = bytes.fromhex(v)
         if len(octets) > BYTE_SEQUENCE_MOST:
-            raise Stop("BYTE_SEQUENCE_LENGTH")
+            raise Stop("BYTE_SEQUENCE_SIZE")
         return ":" + base64.b64encode(octets).decode("ascii") + ":"
     if kind == "boolean":
         return "?1" if v else "?0"
