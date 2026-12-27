@@ -95,6 +95,9 @@ WRITE_REASONS = (
     "DATE_RANGE",
     "DISPLAY_STRING_SCALAR",
 )
+# The writer's reasons no case states: a Byte Sequence of more than 134,217,728 octets is no value a
+# file of the suite can hold. Each port's own tests hold it (../cases/README.md, The reasons).
+UNSTATED_WRITE_REASONS = ("BYTE_SEQUENCE_LENGTH",)
 
 # The choices of ../cases/README.md, in its order: the name, and the reading of steps.py that
 # makes it the other way, or None where the cases that rest on it are named where they are made.

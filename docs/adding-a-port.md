@@ -71,7 +71,9 @@ reader. `conformance/cases/README.md` is all that its author needs.
   [`differences.md`](differences.md), Capability declarations.
 - A wrong answer planted in a copy of the cases is shown to fail it. `ltr8cases.py plant` makes the
   copy.
-- The port's own tests hold what no case states.
+- The port's own tests hold what no case states: among them the writer's `BYTE_SEQUENCE_LENGTH`,
+  a Byte Sequence of 134,217,728 octets made and written and one of 134,217,729 refused where it is
+  made (`conformance/cases/README.md`, The reasons).
 
 A port is one of the ports when its reader passes every case it is asked, and every difference is
 an entry of `differences.md`.

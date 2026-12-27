@@ -13,7 +13,12 @@ do otherwise, so that a port written next knows it is no defect.
 A port declares each capability of the suite it lacks, and its reader skips exactly the cases a
 declaration marks. The suite's README lists them under The capabilities: `octets`,
 `lone_surrogates`, and each reason of the writer, `KEY`, `INTEGER_RANGE`, `DECIMAL_RANGE`,
-`STRING_CHARACTER`, `TOKEN`, `DATE_RANGE` and `DISPLAY_STRING_SCALAR`.
+`STRING_CHARACTER`, `TOKEN`, `DATE_RANGE` and `DISPLAY_STRING_SCALAR`. The writer's
+`BYTE_SEQUENCE_LENGTH` is no capability: no case states it, so no port declares it, and a
+declaration of it would mark no case. Each host of the five languages makes a value of 134,217,729
+octets, on a 32-bit platform or wider: a Java array holds up to 2^31 - 1, and a JavaScript
+`Uint8Array`, a Python `bytes`, a Go slice and a Rust `Vec<u8>` each hold more. A port whose host
+could not would have no such value to refuse, and its entry here would say so.
 
 | Port | Declares it lacks |
 | --- | --- |

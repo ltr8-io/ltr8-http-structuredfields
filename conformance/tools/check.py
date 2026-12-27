@@ -3,8 +3,9 @@
 writer's reason only where a value is written; the README's tables of families, capabilities and
 limits; its table of the working group's tests against the files carried in
 ``../structured-field-tests/``, and those files against the digests ``SOURCES.txt`` gives; that
-the suite is as ``write_cases.py`` writes it, with no file it does not write; and that the README's
-table of choices names, row by row, exactly the cases ``write_cases.choices`` finds resting on each.
+the suite is as ``write_cases.py`` writes it, with no file it does not write; that the README's
+table of choices names, row by row, exactly the cases ``write_cases.choices`` finds resting on each;
+and that its table of the writer's reasons lists each, those no case states among them.
 Exits 1 on any fault, naming each.
 
 usage: check.py [--cases DIR]
@@ -152,6 +153,27 @@ def case_faults(cases_dir: Path) -> list[str]:
     return faults
 
 
+WRITER_TABLE = "| Reason | What the writer refuses |"
+
+
+def writer_faults(readme: Path) -> list[str]:
+    """The README's table of the writer's reasons against those the writer knows: the ones cases
+    state, and those no case can state, which no case is refused for."""
+    lines = readme.read_text(encoding="utf-8").splitlines()
+    if WRITER_TABLE not in lines:
+        return ["README.md: no table of the writer's reasons"]
+    listed = []
+    for line in lines[lines.index(WRITER_TABLE) + 2 :]:
+        if not line.startswith("|"):
+            break
+        listed += lc.names_in(line.split("|")[1])[:1]
+    known = set(write_cases.WRITE_REASONS) | set(write_cases.UNSTATED_WRITE_REASONS)
+    return [
+        f"README.md: the writer's reason {name} is {'not listed' if name in known else 'unknown'}"
+        for name in sorted(known ^ set(listed))
+    ]
+
+
 def section(lines: list[str], heading: str) -> list[str]:
     if heading not in lines:
         return []
@@ -234,6 +256,7 @@ def main() -> None:
     args = parser.parse_args()
     cases = args.cases or HERE.parent / "cases"
     faults = case_faults(cases) + working_group_faults(cases / "README.md")
+    faults += writer_faults(cases / "README.md")
     if not args.cases:
         faults += choice_faults(cases / "README.md") + stray_faults(cases)
     for fault in faults:
