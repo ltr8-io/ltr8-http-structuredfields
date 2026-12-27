@@ -23,8 +23,9 @@ canonical text is the text written. A test that can fail is answered as ``../cas
 choices, decides it.
 
 Before any family is made, ``ANCHORS``, texts with the answers stated for them by hand, stop the
-writer where the two means answer otherwise: a fault put into both at once. After the families are
-made, ``needed`` names the classes each family must hold, apart from the lists that make its cases,
+writer where the two means answer otherwise: a fault put into both at once. ``SCAN_ANCHORS`` stop
+it where ``imports.py``'s model of ltr8-number's scan answers otherwise than that library's grammar,
+before the map turns the answer into this library's. After the families are made, ``needed`` names the classes each family must hold, apart from the lists that make its cases,
 so that a class or a family dropped stops the writer.
 
 ``steps.py`` reads once more for each choice of The choices it can make the other way; a case whose
@@ -1357,8 +1358,9 @@ def imported(w: Suite) -> None:
     cases = w.family(
         "imports",
         "The texts of the issues that give this library its imports, ltr8-io/ltr8-number#72's"
-        " numbers, ltr8-io/ltr8-bytes#55's base64 and ltr8-io/ltr8-datetime#58's counts, as"
-        " RFC 9651 fields, each answered as the import's refusal maps to this library's.",
+        " numbers, ltr8-io/ltr8-bytes#55's base64 and ltr8-io/ltr8-datetime#58's counts, and"
+        " the texts ltr8-number's scan refuses at the number's start, as RFC 9651 fields, each"
+        " answered as the import's refusal maps to this library's.",
     )
     numbers = [
         "123456789012345",
@@ -1968,6 +1970,67 @@ def long_runs(w: Suite) -> None:
         w.read(cases, f"imports.long-base64.{n}", "item", ":" + "A" * n + ":")
 
 
+# Texts that open like a special value of ltr8-number's grammar, which RFC 9651 does not read: the
+# first seven a scan with allow_special_values would end after, so that ltr8-number's scan refuses
+# them at the number's start (ltr8-io/ltr8-http-structuredfields#8); the rest refused by it as any
+# other text, or never handed to it.
+NUMBER_START = (
+    "-.inf",
+    "-.infinity",
+    "-.infx",
+    "-.inf5",
+    "-.infinity5",
+    "-.infinityx",
+    "-.info",
+    "-.in",
+    "-.i",
+    "-.infi",
+    "-.infinit",
+    "-.nan",
+    "-.INF",
+    "-.5",
+    "-.",
+    "-",
+    ".inf",
+    ".nan",
+    "+.inf",
+    "@-.inf",
+)
+NUMBER_START_PLACES = (
+    ("item", "item", "{}"),
+    ("spaced", "item", "  {}"),
+    ("list-first", "list", "{}, 1"),
+    ("list-later", "list", "1,\t{}"),
+    ("inner-first", "list", "({} 1)"),
+    ("inner-later", "list", "(1  {})"),
+    ("dictionary", "dictionary", "a={}"),
+    ("dictionary-later", "dictionary", "b=1, a={}"),
+    ("parameter", "item", "x;a={}"),
+    ("inner-parameter", "list", "(1);a={}"),
+    ("member-parameter", "dictionary", "a=1;b={}"),
+)
+# Places added after the cases above, so that no id of theirs moves: a parameter of a member with
+# no value, a parameter of an Inner List's item, and an Inner List as a member's value.
+NUMBER_START_MORE_PLACES = (
+    ("bare-member-parameter", "dictionary", "a;b={}"),
+    ("inner-item-parameter", "list", "(1;a={})"),
+    ("member-inner", "dictionary", "a=({})"),
+)
+
+
+def number_start(w: Suite) -> None:
+    cases = w.imports_cases
+    for place, fmt, form in NUMBER_START_PLACES:
+        each(w, cases, f"imports.number-start.{place}", fmt, [form.format(t) for t in NUMBER_START])
+    w.read(cases, "imports.number-start.beyond.1", "item", "-.inf\u00e9")
+    w.read(cases, "imports.number-start.beyond.2", "list", "1, -.infinity\u00e9")
+    w.read(cases, "imports.number-start.octets.1", "item", b"-.inf\xff")
+    w.read(cases, "imports.number-start.octets.2", "list", b"1, -.inf\x80")
+    w.read(cases, "imports.number-start.octets.3", "dictionary", b"a=-.infinity\xc0")
+    for place, fmt, form in NUMBER_START_MORE_PLACES:
+        each(w, cases, f"imports.number-start.{place}", fmt, [form.format(t) for t in NUMBER_START])
+
+
 MAKERS = (
     working_group,
     rfc_examples,
@@ -1997,6 +2060,7 @@ MAKERS = (
     sampled,
     length_limit,
     long_runs,
+    number_start,
 )
 
 
@@ -2041,6 +2105,15 @@ ANCHORS = [
     ("item", "1.230", "1.23"),
     ("item", "-0", "0"),
     ("item", "-0.0", "0.0"),
+    ("item", "-.inf", ("NUMBER_DIGIT", 1)),
+    ("item", "-.infinity", ("NUMBER_DIGIT", 1)),
+    ("dictionary", "a=-.inf", ("NUMBER_DIGIT", 3)),
+    ("list", "1, (2 -.infx)", ("NUMBER_DIGIT", 7)),
+    ("item", "x;k=-.inf5", ("NUMBER_DIGIT", 5)),
+    ("item", "-.infinit", ("NUMBER_DIGIT", 1)),
+    ("item", "-.nan", ("NUMBER_DIGIT", 1)),
+    ("item", ".inf", ("BARE_ITEM", 0)),
+    ("item", "-.inf\u00e9", ("NOT_ASCII", 5)),
     ("list", "1.5.4", ("SEPARATOR", 3)),
     ("item", '"a\x01"', ("STRING_CHARACTER", 2)),
     ("item", '"\\a"', ("STRING_ESCAPE", 2)),
@@ -2167,6 +2240,25 @@ OPTION_ANCHORS = [
     ("item", b"a\x80\xbf", {"min_length": 3, "max_length": 3}, "NOT_ASCII"),
 ]
 
+# ltr8-number's scan itself, as ``imports.py`` models it under this library's settings, before the
+# map: the text, where the scan begins, and its refusal. Each is what a scan with ltr8-number's
+# grammar answers, so that a model of the scan that the map's rows would hide stops the writer: a
+# special value left out by the switches is refused at the number's start, and a text that only
+# opens like one is refused where the grammar stops. ltr8-number's suite states the first for
+# ``scan`` (choice-leading-zeros.scan.both.json.170, under allow_leading_zeros and refuse_exponent);
+# the second, the fourth and the fifth for its ``number`` read, which refuses them as the scan does
+# (choice-special-values.off.number.strict.5 and .8, choice-complex.real.strict.number.15); and
+# nothing of ``-.infi``, which its grammar refuses at the ``.``.
+SCAN_ANCHORS = [
+    ("-.inf", 0, ("INFINITY", 0)),
+    ("-.infinity", 0, ("INFINITY", 0)),
+    ("-.infi", 0, ("CHARACTER", 1)),
+    ("-.nan", 0, ("CHARACTER", 1)),
+    ("-.5", 0, ("CHARACTER", 1)),
+    ("a=-.inf", 2, ("INFINITY", 2)),
+    ("1, -.infx", 3, ("INFINITY", 3)),
+]
+
 
 def anchors() -> None:
     """Stops the writer unless each anchor is what both derivations answer: run before any
@@ -2190,6 +2282,10 @@ def anchors() -> None:
                     )
             elif got[0] != "accepted" or steps.write(fmt, got[1]) != stated:
                 raise SystemExit(f"the anchor {fmt} {text!r}: {name} answers {got}, not {stated!r}")
+    for text, start, stated in SCAN_ANCHORS:
+        got = imports.scan(text, start)
+        if got != stated:
+            raise SystemExit(f"the scan's anchor {text!r} at {start}: {got}, not {stated}")
     for fmt, value, stated in WRITTEN_ANCHORS:
         for name, got in (
             ("steps", write_answer(fmt, value)),
@@ -2239,7 +2335,25 @@ def classes(family: lc.Family) -> set[tuple]:
         if name == "imports":
             longest = max(map(len, re.findall(r"[0-9]+", text)), default=0)
             found.add(("run", text.startswith("@"), longest))
+            if scan_starts(fmt, re.split(r"[^\x00-\x7f]", text)[0]):
+                found.add(("number-start", fmt, verdict))
     return found
+
+
+def scan_starts(fmt: str, text: str) -> bool:
+    """Whether ``steps.py``, reading ``text``, hands ltr8-number's scan a range it refuses at its
+    start, the first row of the map. A case beyond ASCII is judged by its text before the first
+    character past it, which is what the scan would have been handed but for that character."""
+    starts = []
+
+    def note(kind: str, s: str, start: int, outcome: tuple) -> None:
+        if kind == "number":
+            answer, k = imports.scan(s, start)
+            if answer != "end" and k == start:
+                starts.append(start)
+
+    first(steps.read, fmt, text, frozenset(), note)
+    return bool(starts)
 
 
 SWEPT = {
@@ -2381,6 +2495,9 @@ def needed() -> dict[str, set[tuple]]:
         )
     }
     out["imports"] = {("run", date, n) for date in (True, False) for n in RUNS}
+    out["imports"] |= {("number-start", f, "NUMBER_DIGIT") for f in FORMATS}
+    out["imports"] |= {("number-start", "item", "NOT_ASCII")}
+    out["imports"] |= {("octets", f, "NOT_ASCII") for f in FORMATS}
     out["no-utf8"] = {("octets", f, "NOT_ASCII") for f in FORMATS}
     out["writes"] = {("kind", k) for k in BARE_KINDS} | {("verdict", f, "written") for f in FORMATS}
     out["write-refusals"] = {("verdict", f, r) for f in FORMATS for r in WRITE_REASONS}

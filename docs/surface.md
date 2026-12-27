@@ -102,9 +102,10 @@ Proposed, and awaiting the owner: what RFC 9651 alone defines.
 - A Date's `@`, and its refusal of a Decimal.
 - The map from an import's refusal to this library's reason and index. ltr8-number refuses with
   `CHARACTER` and `END` at an index, and this library names the fault by the character before that
-  index and the one at it, as ltr8-io/ltr8-number#72 sets out. ltr8-bytes' and ltr8-datetime's
-  refusals are mapped the same way. No refusal of an import holds anything of the input, and no map
-  reads the text again.
+  index and the one at it, as ltr8-io/ltr8-number#72 sets out; a refusal at the number's start,
+  which is `INFINITY` alone, is `NUMBER_DIGIT` one past it (ltr8-io/ltr8-http-structuredfields#8).
+  ltr8-bytes' and ltr8-datetime's refusals are mapped the same way. No refusal of an import holds
+  anything of the input, and no map reads the text again.
 - The Integer's range on a write (section 4.1.4), and a value's other checks before it is written.
 
 Once the imports are released, every bound on digits is an imported reader's. The library finds
@@ -152,8 +153,9 @@ each reading that RFC 9651, the family's rules and the rulings leave open, with 
 - **Twenty-seven reasons of a read**, each naming the type whose step refused, with an index by
   the family's rule; and seven of the writer, with none. A character beyond ASCII is refused first,
   at its index, as section 4.2's first step.
-- **The imports' maps**: ltr8-number's `CHARACTER` and `END`, ltr8-datetime's `DIGIT` and
-  ltr8-bytes' `LENGTH`, `PADDING` and `TRAILING`, each onto this library's reason and index.
+- **The imports' maps**: ltr8-number's `CHARACTER`, `END` and `INFINITY`, ltr8-datetime's
+  `DIGIT` and ltr8-bytes' `LENGTH`, `PADDING` and `TRAILING`, each onto this library's reason and
+  index.
 - **Every setting of each import, the range handed and its length**
   (`conformance/cases/README.md`, The imports). ltr8-number's `scan`, under `allow_leading_zeros`,
   `refuse_exponent` and the bounds 15, 12 and 3, is handed the text from the number's start to the

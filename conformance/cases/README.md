@@ -458,7 +458,8 @@ import refuses for something no row of the map names: the map is held, case by c
 **ltr8-number** (ltr8-io/ltr8-number#71 and #72), for an Integer or a Decimal.
 
 - The settings: `allow_leading_zeros` set, `refuse_exponent` set, `max_integer_digits` 15,
-  `max_decimal_integer_digits` 12 and `max_fraction_digits` 3. No other is set.
+  `max_decimal_integer_digits` 12 and `max_fraction_digits` 3. No other is set:
+  `allow_special_values` is off.
 - The call: `scan`, handed the text from the bare item's first character, the `-` or a digit, to
   the text's end, as a range of the whole text, so that its end and its index count from the
   text's start. `scan` holds no length. Where it ends, the value is read by its `int64` read, or by
@@ -469,20 +470,31 @@ import refuses for something no row of the map names: the map is held, case by c
   600 digits is `INTEGER_DIGITS` at its sixteenth digit, and a fraction of 600 digits
   `DECIMAL_FRACTION_DIGITS` at its fourth (`imports.long-*`).
 
-A refusal of `scan` is `CHARACTER` or `END` at an index `i` of the text. The rows are read in
-order, and the first that holds gives the reason: `1..4` holds the second row and the third, and
-is `DECIMAL_NO_FRACTION`.
+A refusal of `scan` is a reason at an index `i` of the text: `CHARACTER` or `END`, or `INFINITY`
+at the number's start. The rows are read in order, and the first that holds gives the reason and
+the index: `1..4` holds the third row and the fourth, and is `DECIMAL_NO_FRACTION` at 2.
 
-| Row | ltr8-number refuses | And | This library's reason, at `i` |
-| --- | ------------------- | --- | ----------------------------- |
-| 1 | `END` or `CHARACTER` | `text[i-1]` is `-` | `NUMBER_DIGIT` |
-| 2 | `END` or `CHARACTER` | `text[i-1]` is `.` | `DECIMAL_NO_FRACTION` |
-| 3 | `CHARACTER` | `text[i]` is `.` | `DECIMAL_INTEGER_DIGITS` |
-| 4 | `CHARACTER` | `text[i]` is a digit and `text[i-4]` is `.` | `DECIMAL_FRACTION_DIGITS` |
-| 5 | `CHARACTER` | `text[i]` is a digit | `INTEGER_DIGITS` |
+| Row | ltr8-number refuses | And | This library's reason and index |
+| --- | ------------------- | --- | ------------------------------- |
+| 1 | any reason | `i` is the number's start | `NUMBER_DIGIT` at `i + 1` |
+| 2 | `END` or `CHARACTER` | `text[i-1]` is `-` | `NUMBER_DIGIT` at `i` |
+| 3 | `END` or `CHARACTER` | `text[i-1]` is `.` | `DECIMAL_NO_FRACTION` at `i` |
+| 4 | `CHARACTER` | `text[i]` is `.` | `DECIMAL_INTEGER_DIGITS` at `i` |
+| 5 | `CHARACTER` | `text[i]` is a digit and `text[i-4]` is `.` | `DECIMAL_FRACTION_DIGITS` at `i` |
+| 6 | `CHARACTER` | `text[i]` is a digit | `INTEGER_DIGITS` at `i` |
 
-No other refusal of `scan` is met: a bare item begins with `-` or a digit, and the settings read
-no exponent.
+The first row is met by `INFINITY` alone (ltr8-io/ltr8-number#82). Without
+`allow_special_values`, a scan is refused at the start of its range where a scan with that switch
+on, every other option as it is, would end after a special value. A bare item that is a number
+begins with `-` or a digit, and `.nan` takes no sign, so the texts that reach it are those that
+begin `-.inf` and go on with anything but `i`, or with nothing, and those that begin `-.infinity`:
+`-.inf`, `-.infx`, `-.inf5` and `-.infinity5` among them. `-.infi`, `-.infinit` and `-.nan` are
+`CHARACTER` at the `.`, the second row, as is `-.5`. RFC 9651 section 4.2.4 refuses each of them
+at the `.`, which is no digit after the `-`: `NUMBER_DIGIT` one past the number's start, the
+answer the second row gave these texts before ltr8-number refused them at the start
+(`imports.number-start.*`). `CHARACTER` and `END` are never met at the start, where the `-` or a
+digit stands. No other refusal of `scan` is met: the settings read no exponent, and a bound
+refuses at a digit or a point, where the fourth, fifth and sixth rows name it.
 
 **ltr8-datetime** (ltr8-io/ltr8-datetime#58, and its pull request 60 for `max_digits`), for a
 Date, by its format `epoch-seconds`.
@@ -523,7 +535,9 @@ Its `LENGTH`, with no index, is `BYTE_SEQUENCE_LENGTH` at the content's first ch
 and `TRAILING` at `i` are `BYTE_SEQUENCE_PADDING` at `i` counted from the text's start. Its
 `CHARACTER` is never met, since this library judges the alphabet first, nor is `max_length`.
 
-The `imports` family holds the texts of those issues' tables as fields, and the long runs.
+The `imports` family holds the texts of those issues' tables as fields, the long runs, and the
+texts that open like a special value (`imports.number-start.*`), in each place a bare item stands,
+after whitespace, beyond ASCII and as octets.
 ltr8-io/ltr8-bytes#55 is not ruled in its points: the rows of The choices that rest on one name
 it.
 
@@ -598,7 +612,7 @@ No capability is this hub's own. The suite marks these:
 
 | Capability | Cases | A port lacks it that |
 | ---------- | ----: | -------------------- |
-| `octets` | 48 | reads no octets |
+| `octets` | 51 | reads no octets |
 | `lone_surrogates` | 163 | holds no lone surrogate in a string |
 | `KEY` | 422 | cannot make a value its writer refuses for `KEY` |
 | `INTEGER_RANGE` | 23 | cannot make a value its writer refuses for `INTEGER_RANGE` |
@@ -734,13 +748,13 @@ lists that make it, stop the writer where one is missing.
 | [`beyond-ascii`](beyond-ascii.json) | 596 | A character beyond ASCII in each place |
 | [`no-utf8`](no-utf8.json) | 45 | Octets that are no UTF-8 |
 | [`first-fault`](first-fault.json) | 400 | Two faults, the first refused |
-| [`imports`](imports.json) | 199 | The imports' issues' tables, as fields |
+| [`imports`](imports.json) | 484 | The imports' issues' tables, as fields, and the texts that open like a special value |
 | [`minimums`](minimums.json) | 18 | RFC 9651's least sizes, and one past |
 | [`writes`](writes.json) | 186 | Values written, rounded and in order |
 | [`write-refusals`](write-refusals.json) | 222 | Values the writer refuses, and the first of two faults |
 | [`sampled`](sampled.json) | 450 | Values at random, written and read back, and texts changed |
 | [`choice-length-limit`](choice-length-limit.json) | 58 | `max_length` and `min_length`; the choice is this README's, The options |
-| Total | 8,659 | |
+| Total | 8,944 | |
 
 ## The tools
 
