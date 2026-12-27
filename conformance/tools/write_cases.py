@@ -25,8 +25,9 @@ choices, decides it.
 Before any family is made, ``ANCHORS``, texts with the answers stated for them by hand, stop the
 writer where the two means answer otherwise: a fault put into both at once. ``SCAN_ANCHORS`` stop
 it where ``imports.py``'s model of ltr8-number's scan answers otherwise than that library's grammar,
-before the map turns the answer into this library's. After the families are made, ``needed`` names the classes each family must hold, apart from the lists that make its cases,
-so that a class or a family dropped stops the writer.
+before the map turns the answer into this library's. After the families are made, ``needed`` names
+the classes each family must hold, apart from the lists that make its cases, so that a class or a
+family dropped stops the writer.
 
 ``steps.py`` reads once more for each choice of The choices it can make the other way; a case whose
 answer moves rests on that choice, and ``choices`` gives its id to the README's table, which
@@ -2251,8 +2252,14 @@ OPTION_ANCHORS = [
 # opens like one is refused where the grammar stops. ltr8-number's suite states the first for
 # ``scan`` (choice-leading-zeros.scan.both.json.170, under allow_leading_zeros and refuse_exponent);
 # the second, the fourth and the fifth for its ``number`` read, which refuses them as the scan does
-# (choice-special-values.off.number.strict.5 and .8, choice-complex.real.strict.number.15); and
-# nothing of ``-.infi``, which its grammar refuses at the ``.``.
+# (choice-special-values.off.number.strict.5 and .8, choice-complex.real.strict.number.15). It
+# states the third for its ``complex`` read, ``CHARACTER`` at 1 with no option set
+# (choice-special-values.complex.strict.3), and for its ``number`` read under every switch, where
+# ``.infi`` is no special value's end and the read is refused ``END`` at 6 (refusals.all-on.cut.39);
+# it states none for ``scan``. The last is ``+.inf``, refused at the ``+`` without allow_plus_sign,
+# as ltr8-number's ``number`` read is (choice-special-values.off.number.zeros-no-exponent.6, under
+# allow_leading_zeros and refuse_exponent): this library never hands the scan a ``+``, since a bare
+# item that begins with one is no number, but the model is held to it all the same.
 SCAN_ANCHORS = [
     ("-.inf", 0, ("INFINITY", 0)),
     ("-.infinity", 0, ("INFINITY", 0)),
@@ -2261,6 +2268,7 @@ SCAN_ANCHORS = [
     ("-.5", 0, ("CHARACTER", 1)),
     ("a=-.inf", 2, ("INFINITY", 2)),
     ("1, -.infx", 3, ("INFINITY", 3)),
+    ("+.inf", 0, ("CHARACTER", 0)),
 ]
 
 

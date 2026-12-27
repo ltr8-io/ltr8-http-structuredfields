@@ -447,7 +447,7 @@ bound of a write yet: its suite's README says "Writing is not limited."
 | `DECIMAL_RANGE` | a Decimal with more than 12 digits before the point, once rounded to three places (4.1.5) |
 | `STRING_CHARACTER` | a String with a character outside `%x20-7E` (4.1.6) |
 | `TOKEN` | a Token that is empty, or does not begin with a letter or `*`, or holds a character outside `tchar`, `:` and `/` (4.1.7) |
-| `BYTE_SEQUENCE_SIZE` | no case, since no file of the suite can hold the value: a Byte Sequence made of more than 134,217,728 octets, this library's bound, whose figure is ltr8-bytes' greatest `max_length`; no step of 4.1.8 refuses it |
+| `BYTE_SEQUENCE_SIZE` | no case: no file of the suite can hold the value, a Byte Sequence made of more than 134,217,728 octets, this library's bound, whose figure is ltr8-bytes' greatest `max_length`; no step of 4.1.8 refuses it |
 | `DATE_RANGE` | a Date beyond 999,999,999,999,999 seconds either way (4.1.10) |
 | `DISPLAY_STRING_SCALAR` | a Display String holding a lone surrogate, which has no UTF-8 (4.1.11) |
 
@@ -464,8 +464,9 @@ reason alone and no figure.
 It is a reason of a value, and no limit. It is refused where the value is made, as `INTEGER_RANGE`
 and `DECIMAL_RANGE` are, and no option moves it, as none moves them. A limit in this family is a
 refusal of a read: the contract's table of limits gives each the formats it `Reads` (A limit,
-above), and version 3 of the case format says so in words (ltr8-io/ltr8-io-standards#104, not yet
-merged). So The limits still holds that no refusal of this library is a limit.
+above), and version 3 of the case format, merged in ltr8-io/ltr8-io-standards#104 and not yet this
+hub's, says so in words, as the manager's reading of ltr8-io/ltr8-io-standards#102 for the owner to
+confirm. So The limits still holds that no refusal of this library is a limit.
 
 ## The imports
 

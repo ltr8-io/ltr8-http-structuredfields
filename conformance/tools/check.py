@@ -215,7 +215,7 @@ def bound_faults(readme: Path) -> list[str]:
     """Both writers against the README's writer's reasons: each refuses for the reasons listed and
     no other. Each reason no case states has a bound, a figure both writers hold and the README's
     row states; with the bound set small for the run, each writes a value at it, as the other does,
-    and refuses one past it for that reason, wherever the value stands."""
+    and refuses one and two past it for that reason, wherever the value stands."""
     listed = set(write_cases.WRITE_REASONS) | set(write_cases.UNSTATED_WRITE_REASONS)
     faults = []
     for name, (source, refusal) in GIVEN.items():
@@ -256,7 +256,7 @@ def bound_faults(readme: Path) -> list[str]:
         try:
             for m in modules:
                 setattr(m, constant, SMALL)
-            for n in (SMALL, SMALL + 1):
+            for n in (SMALL, SMALL + 1, SMALL + 2):
                 for fmt, value in places(bare(n)):
                     one = write_cases.write_answer(fmt, value)
                     other = write_cases.machine_write(fmt, value)
