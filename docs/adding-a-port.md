@@ -71,7 +71,11 @@ reader. `conformance/cases/README.md` is all that its author needs.
   [`differences.md`](differences.md), Capability declarations.
 - A wrong answer planted in a copy of the cases is shown to fail it. `ltr8cases.py plant` makes the
   copy.
-- The port's own tests hold what no case states.
+- The port's own tests hold what no case states. Among them is the writer's `BYTE_SEQUENCE_SIZE`,
+  whose value no file of the suite can hold (`conformance/cases/README.md`, its row of the
+  writer's reasons). They hold the greatest value, a Byte Sequence of 134,217,728 octets, made and
+  written as section 4.1.8 writes it; the next, of 134,217,729, refused where it is made, for
+  `BYTE_SEQUENCE_SIZE`; and that refusal holding nothing of the value, none of its octets.
 
 A port is one of the ports when its reader passes every case it is asked, and every difference is
 an entry of `differences.md`.

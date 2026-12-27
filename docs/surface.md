@@ -80,10 +80,15 @@ its `DEPENDENCY_PINS`, and is released after they are.
 Proposed, and awaiting the owner:
 
 - **The rest of the imports.** A Byte Sequence's base64 written by ltr8-bytes' writer, which pads
-  and writes zero pad bits as section 4.1.8 asks. A text's length counted in code points by
-  ltr8-unicode-units, as every ltr8 library counts it by the owner's rule. A Display String's UTF-8
-  judged by ltr8-unicode-units, and a value to be written checked there for a lone surrogate, as
-  the draft does.
+  and writes zero pad bits as section 4.1.8 asks. A Byte Sequence of more than 134,217,728 octets is
+  refused where it is made, `BYTE_SEQUENCE_SIZE`, as the owner agreed on
+  ltr8-io/ltr8-http-structuredfields#9. The bound is this library's own rule, and its figure is
+  ltr8-bytes' greatest `max_length`. By the family's rule a format holds a write to its length
+  bounds as it holds a read (ltr8-io-standards' `docs/project-model.md`, A format), and ltr8-bytes'
+  Java `main` does so; ltr8-bytes' hub states no bound of a write yet. A text's length counted in
+  code points by ltr8-unicode-units, as every ltr8 library counts it by the owner's rule. A Display
+  String's UTF-8 judged by ltr8-unicode-units, and a value to be written checked there for a lone
+  surrogate, as the draft does.
 - **What is not imported.** Nothing from ltr8-internet: RFC 9651's percent-encoding reads
   lower-case hexadecimal digits alone and leaves every other visible character raw, which is no
   URI's percent-encoding. Nothing from ltr8-http: a Token and a String are RFC 9651's, and not RFC
@@ -151,7 +156,7 @@ each reading that RFC 9651, the family's rules and the rulings leave open, with 
   decimal digits in a string, a Decimal as its digits in the shortest form, a Byte Sequence as
   base16; an ordered map as an array of key and value, a key given again keeping its first place.
 - **Twenty-seven reasons of a read**, each naming the type whose step refused, with an index by
-  the family's rule; and seven of the writer, with none. A character beyond ASCII is refused first,
+  the family's rule; and eight of the writer, with none. A character beyond ASCII is refused first,
   at its index, as section 4.2's first step.
 - **The imports' maps**: ltr8-number's `CHARACTER`, `END` and `INFINITY`, ltr8-datetime's
   `DIGIT` and ltr8-bytes' `LENGTH`, `PADDING` and `TRAILING`, each onto this library's reason and
@@ -167,7 +172,10 @@ each reading that RFC 9651, the family's rules and the rulings leave open, with 
   and three rows of The choices rest on its points: `missing-padding-read` on point 1,
   `pad-bits-read` and `extra-padding-refused` on point 2, and `length-at-content-start` on point 3.
 - **Two options**, `max_length`, 32,768 code points by default and 262,144 at most, and
-  `min_length`, each a constraint on the text judged first. No limit. A 0 is a figure set, as
+  `min_length`, each a constraint on the text judged first. No limit, since a limit is a refusal
+  of a read: a Byte Sequence made of more than 134,217,728 octets is refused with the writer's
+  `BYTE_SEQUENCE_SIZE`, a reason of a value as `INTEGER_RANGE` is
+  (ltr8-io/ltr8-http-structuredfields#9), and no case states it. A 0 is a figure set, as
   ltr8-datetime has it, and a port that cannot hold -1 passes the two cases that state it.
 
 **The default length: the facts, not decided.** RFC 9651 section 3.2: "Parsers MUST support
@@ -214,6 +222,12 @@ owner:
 | Write a List, a Dictionary or an Item | `toString()`; a value refused as it is made | | | | |
 | A read's refusal | the sealed `StructuredFieldParserException`, over `StructuredFieldSyntaxException` (27 reasons, `index()`) and `StructuredFieldConstraintException` (`MIN_LENGTH`, `MAX_LENGTH`, `bound()`) | | | | |
 | A writer's refusal | `StructuredFieldValueException` (7 reasons), outside the sealed base | | | | |
+
+The Java's `main` has the writer's seven reasons of section 4.1, and makes a Byte Sequence of any
+number of octets. ltr8-io/ltr8-http-structuredfields#9 asks it to refuse one of more than
+134,217,728 where it is made, with an eighth reason, `BYTE_SEQUENCE_SIZE`. Its pull request
+ltr8-io/ltr8-http-structuredfields-java#5 refuses it, at `7dee24a`, under the name proposed first,
+`BYTE_SEQUENCE_LENGTH`, which is also a reason of a read.
 
 The Java's values, under point 9 of the first issue and awaiting the owner: `SfList`,
 `SfDictionary`, `SfItem`, `InnerList` and `Parameters`; and the bare items `SfInteger` over a
