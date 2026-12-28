@@ -18,11 +18,11 @@ here.
 ## Where things stand
 
 The hub is made, and its first corpus is proposed in `conformance/cases/`, with the HTTP working
-group's tests carried in `conformance/structured-field-tests/`. The suite holds 9,033 cases, written
+group's tests carried in `conformance/structured-field-tests/`. The suite holds 9,036 cases, written
 to version 3 of the case format (ltr8-io/ltr8-io-standards#102): a write is asked under the options
 its read takes, and a refusal for a length holds its count. The Java port has its first
 implementation on its `main`, not released, at `bf46295`, whose `SUITE_PIN` is `b2dca7f`, the suite
-of 8,944 cases at version 2. Read at version 3 its `main` fails 7 cases, each of a write, and its
+of 8,944 cases at version 2. Read at version 3 its `main` fails 4 cases, each of a write, and its
 reader is to declare `write_options` and `count` (`docs/differences.md`). It builds against
 ltr8-number, ltr8-datetime and ltr8-bytes at commits of their ports' `main` (its `DEPENDENCY_PINS`),
 so it is released after they are. Nothing is released. Where the Java had to choose under a point

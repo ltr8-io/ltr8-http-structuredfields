@@ -116,6 +116,7 @@ CHOICES = (
     ("structures-unbounded", "structure-bounds"),
     ("lines-joined", "lines-alone"),
     ("empty-written", "empty-refused"),
+    ("unclosed-after-space", "item-after-space"),
     ("default-length", None),
 )
 # The working group's tests that can fail, each answered by a choice.
@@ -1733,6 +1734,22 @@ def write_refusals(w: Suite) -> None:
         (
             "list",
             [{"inner_list": [item(t)], "parameters": [{"key": "A", "value": b("token", "")}]}],
+        ),
+        # Two members, two items: the first fault in the order written is the first's.
+        (
+            "dictionary",
+            [
+                {"key": "a", "value": item(b("token", ""))},
+                {"key": "b", "value": item(b("string", "\x00"))},
+            ],
+        ),
+        (
+            "list",
+            [{"inner_list": [item(b("token", "")), item(b("string", "\x00"))], "parameters": []}],
+        ),
+        (
+            "dictionary",
+            [{"key": "a", "value": item(b("token", ""))}, {"key": "B", "value": item(t)}],
         ),
     ]
     for k, (fmt, value) in enumerate(two, 1):

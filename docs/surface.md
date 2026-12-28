@@ -222,9 +222,9 @@ owner:
 | Read a range of a larger text | `StructuredFieldParser.parse(CharSequence, from, to)` | | | | |
 | Make a parser with `max_length` and `min_length` | `SfList.parser()`, `SfDictionary.parser()`, `SfItem.parser()`, then `maxLength`, `minLength` and `build()` | | | | |
 | Write a List, a Dictionary or an Item | `toString()`, which takes no option and holds no length; a value refused as it is made | | | | |
-| Write under `max_length` and `min_length` | none: no write takes an option, and the port declares `write_options` | | | | |
+| Write under `max_length` and `min_length` | none: no write takes an option, and the port's reader is to declare `write_options` | | | | |
 | Write a text as given, the check of a write, a write by parts | none | | | | |
-| A read's refusal | the sealed `StructuredFieldParserException`, over `StructuredFieldSyntaxException` (27 reasons, `index()`) and `StructuredFieldConstraintException` (`MIN_LENGTH`, `MAX_LENGTH`, `bound()`, and no count, so the port declares `count`) | | | | |
+| A read's refusal | the sealed `StructuredFieldParserException`, over `StructuredFieldSyntaxException` (27 reasons, `index()`) and `StructuredFieldConstraintException` (`MIN_LENGTH`, `MAX_LENGTH`, `bound()`, and no count, so the port's reader is to declare `count`) | | | | |
 | A writer's refusal, the port's refusal for a value it cannot write | `StructuredFieldValueException` (8 reasons), outside the sealed base, thrown where the value is made | | | | |
 
 The Java's `main` has the writer's eight reasons, `BYTE_SEQUENCE_SIZE` among them: it refuses a
@@ -245,7 +245,8 @@ is not decided here.
 The Java's `main` has no format: its parser reads, and a value is written by its `toString()`,
 which takes no option and holds no length. So its reader is to declare `write_options` and
 `count`, and its `main` fails the cases `differences.md` lists, where it writes past the default
-length and where it gives the reason of the part made first. No other port exists.
+length. Its reader makes a value's parts in section 4.1's order, since the Java judges each part
+as it is made (`conformance/cases/README.md`, A write). No other port exists.
 
 The Java's values, under point 9 of the first issue and awaiting the owner: `SfList`,
 `SfDictionary`, `SfItem`, `InnerList` and `Parameters`; and the bare items `SfInteger` over a

@@ -288,20 +288,28 @@ SPEC = lc.Spec(
 )
 
 
+def the_cases(path: Path) -> list[dict]:
+    """The cases of a file that are objects. What is wrong with the rest, a file that is no object
+    or a ``cases`` that is no list among it, is the shared check's to say."""
+    data = lc.read_file(path, [])
+    found = data.get("cases") if isinstance(data, dict) else None
+    return [c for c in found if isinstance(c, dict)] if isinstance(found, list) else []
+
+
 def case_faults(cases_dir: Path) -> list[str]:
     """What the README says that the contract leaves to the hub: a writer's reason refuses only a
     value, and a reason of the reader alone refuses only a text."""
     faults = []
     for path in lc.family_files(cases_dir):
-        data = lc.read_file(path, [])
-        for case in data["cases"] if data else []:
-            reason = case.get("refused", {}).get("reason")
-            if reason is None:
+        for case in the_cases(path):
+            refused = case.get("refused")
+            reason = refused.get("reason") if isinstance(refused, dict) else None
+            if not isinstance(reason, str):
                 continue
             if "value" in case and reason not in write_cases.WRITE_REASONS:
-                faults.append(f"{path.name}: {case['id']}: a value refused for {reason}")
+                faults.append(f"{path.name}: {case.get('id')}: a value refused for {reason}")
             if "value" not in case and reason not in write_cases.READ_REASONS:
-                faults.append(f"{path.name}: {case['id']}: a text refused for {reason}")
+                faults.append(f"{path.name}: {case.get('id')}: a text refused for {reason}")
     return faults
 
 
@@ -444,6 +452,8 @@ def working_group_faults(readme: Path) -> list[str]:
     file against the digest ``SOURCES.txt`` gives it."""
     faults = []
     lines = readme.read_text(encoding="utf-8").splitlines()
+    if "## The working group's tests" not in lines:
+        return ["README.md: no section The working group's tests"]
     rows = lc.table_rows(section(lines, "## The working group's tests"), "File") or []
     listed = {}
     for cells in rows:
@@ -512,11 +522,11 @@ def spelled_faults(cases_dir: Path) -> list[str]:
     defaults = {name: (DEFAULT_MOST, frozenset()) for name in SPEC.formats}
     found = set()
     for path in lc.family_files(cases_dir):
-        data = lc.read_file(path, [])
-        for case in data["cases"] if data else []:
-            fmt = SPEC.formats.get(case.get("format"))
+        for case in the_cases(path):
+            fmt = case.get("format")
+            fmt = SPEC.formats.get(fmt) if isinstance(fmt, str) else None
             if fmt is not None and lc.written_refusal(case, fmt, defaults) is not None:
-                found.add(case["id"])
+                found.add(str(case.get("id")))
     if not listed:
         return ["README.md: A write lists no spellings out of bounds"]
     return [
@@ -533,9 +543,11 @@ def derived_faults(cases_dir: Path) -> list[str]:
     derived = {c["id"]: c for f in write_cases.families()[0] for c in f.cases}
     faults, seen = [], set()
     for path in lc.family_files(cases_dir):
-        data = lc.read_file(path, [])
-        for case in data["cases"] if data else []:
-            cid = case.get("id") if isinstance(case, dict) else None
+        for case in the_cases(path):
+            cid = case.get("id")
+            if not isinstance(cid, str):
+                faults.append(f"{path.name}: a case whose id is no string: {cid!r}"[:200])
+                continue
             seen.add(cid)
             if cid not in derived:
                 faults.append(f"{path.name}: {cid}: no case of that id is derived")
@@ -560,20 +572,36 @@ def main() -> None:
     parser.add_argument("--cases", type=Path)
     args = parser.parse_args()
     cases = args.cases or HERE.parent / "cases"
-    faults = case_faults(cases) + working_group_faults(cases / "README.md")
-    faults += writer_faults(cases / "README.md") + bound_faults(cases / "README.md")
-    faults += spelled_faults(cases)
-    if args.cases:
-        faults += derived_faults(cases)
-    if not args.cases:
-        faults += choice_faults(cases / "README.md") + stray_faults(cases)
+    readme = cases / "README.md"
+    checks = [
+        (case_faults, cases),
+        (working_group_faults, readme),
+        (writer_faults, readme),
+        (bound_faults, readme),
+        (spelled_faults, cases),
+    ]
+    checks += [(derived_faults, cases)] if args.cases else []
+    checks += [] if args.cases else [(choice_faults, readme), (stray_faults, cases)]
+    faults: list[str] = []
+    for check, where in checks:
+        # Whatever an odd file makes one check raise is a fault of the suite, named with the
+        # check, and the other checks go on.
+        try:
+            faults += check(where)
+        except Exception as e:
+            faults.append(f"{check.__name__} cannot go on: {type(e).__name__} {e}")
     for fault in faults:
         print(fault)
     # The contract's checks run whatever the hub's found, so that every fault is named.
+    status = 0
     try:
         lc.main_check(SPEC, cases, None if args.cases else write_cases.families)
     except SystemExit as stop:
-        sys.exit(1 if faults or stop.code else 0)
+        status = 1 if stop.code else 0
+    except Exception as e:
+        print(f"the shared check cannot go on: {type(e).__name__} {e}")
+        status = 1
+    sys.exit(1 if faults else status)
 
 
 if __name__ == "__main__":
