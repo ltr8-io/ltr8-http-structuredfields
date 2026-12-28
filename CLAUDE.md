@@ -18,19 +18,19 @@ here.
 ## Where things stand
 
 The hub is made, and its first corpus is proposed in `conformance/cases/`, with the HTTP working
-group's tests carried in `conformance/structured-field-tests/`. The Java port has its first
-implementation on its `main`, not released, at `139e9da`: it reads every case of the suite at
-`9b1b2bc`, 8,659, and declares no capability it lacks. The suite holds 8,944 cases, the 285 of
-`imports.number-start.*` among them (ltr8-io/ltr8-http-structuredfields#8). The Java's `main`, and
-its pull request ltr8-io/ltr8-http-structuredfields-java#5 onto ltr8-number's formats, each pass all
-8,944 when pointed at them; the `SUITE_PIN` of neither has moved. It builds against ltr8-number,
-ltr8-datetime and ltr8-bytes at commits of their ports' `main` (its `DEPENDENCY_PINS`), so it is
-released after they are. Nothing is released. Where the Java had to choose under a point not ruled,
-its choice is the writer's and awaits the owner, and `docs/surface.md` says which. The open
-decisions are this hub's first issue: the languages and their order, where the Java comes from, the
-dependencies, the default maximum length, the refusals, the types each port answers with, the suite,
-the first version and the port repositories. Each is the owner's to rule. Until it is ruled, what is
-written of it here and in `docs/` is a proposal and says so.
+group's tests carried in `conformance/structured-field-tests/`. The suite holds 9,033 cases, written
+to version 3 of the case format (ltr8-io/ltr8-io-standards#102): a write is asked under the options
+its read takes, and a refusal for a length holds its count. The Java port has its first
+implementation on its `main`, not released, at `bf46295`, whose `SUITE_PIN` is `b2dca7f`, the suite
+of 8,944 cases at version 2. Read at version 3 its `main` fails 7 cases, each of a write, and its
+reader is to declare `write_options` and `count` (`docs/differences.md`). It builds against
+ltr8-number, ltr8-datetime and ltr8-bytes at commits of their ports' `main` (its `DEPENDENCY_PINS`),
+so it is released after they are. Nothing is released. Where the Java had to choose under a point
+not ruled, its choice is the writer's and awaits the owner, and `docs/surface.md` says which. The
+open decisions are this hub's first issue: the languages and their order, where the Java comes from,
+the dependencies, the default maximum length, the refusals, the types each port answers with, the
+suite, the first version and the port repositories. Each is the owner's to rule. Until it is ruled,
+what is written of it here and in `docs/` is a proposal and says so.
 
 ## The project
 
@@ -292,7 +292,9 @@ The suite's commands, from `conformance/tools/`:
 ```bash
 python3 write_cases.py --check   # the suite is as the writer writes it, with no stray file
 python3 check.py                 # the contract, the shapes, the tables, the digests, the choices,
-                                 # and both writers against the writer's reasons
+                                 # the three writers against the writer's reasons, the spellings
+                                 # out of bounds, and the shared checks of the contract
+python3 check.py --cases ../cases   # the same, and each case against the writer's, by its id
 ruff check --config ruff.toml . && ruff format --config ruff.toml --check .
 ```
 

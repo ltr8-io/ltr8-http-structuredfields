@@ -85,10 +85,10 @@ Proposed, and awaiting the owner:
   ltr8-io/ltr8-http-structuredfields#9. The bound is this library's own rule, and its figure is
   ltr8-bytes' greatest `max_length`. By the family's rule a format holds a write to its length
   bounds as it holds a read (ltr8-io-standards' `docs/project-model.md`, A format), and ltr8-bytes'
-  Java `main` does so; ltr8-bytes' hub states no bound of a write yet. A text's length counted in
-  code points by ltr8-unicode-units, as every ltr8 library counts it by the owner's rule. A Display
-  String's UTF-8 judged by ltr8-unicode-units, and a value to be written checked there for a lone
-  surrogate, as the draft does.
+  Java `main` does so, and ltr8-bytes' hub states it at version 3 of the case format. A text's
+  length counted in code points by ltr8-unicode-units, as every ltr8 library counts it by the
+  owner's rule. A Display String's UTF-8 judged by ltr8-unicode-units, and a value to be written
+  checked there for a lone surrogate, as the draft does.
 - **What is not imported.** Nothing from ltr8-internet: RFC 9651's percent-encoding reads
   lower-case hexadecimal digits alone and leaves every other visible character raw, which is no
   URI's percent-encoding. Nothing from ltr8-http: a Token and a String are RFC 9651's, and not RFC
@@ -172,9 +172,11 @@ each reading that RFC 9651, the family's rules and the rulings leave open, with 
   and three rows of The choices rest on its points: `missing-padding-read` on point 1,
   `pad-bits-read` and `extra-padding-refused` on point 2, and `length-at-content-start` on point 3.
 - **Two options**, `max_length`, 32,768 code points by default and 262,144 at most, and
-  `min_length`, each a constraint on the text judged first. No limit, since a limit is a refusal
-  of a read: a Byte Sequence made of more than 134,217,728 octets is refused with the writer's
-  `BYTE_SEQUENCE_SIZE`, a reason of a value as `INTEGER_RANGE` is
+  `min_length`, each a constraint on the text judged first, of a read and of a write: a write is
+  held as the read of the text it would write, a writer's reason first, and a refusal for a length
+  holds the count of that text's code points (`conformance/cases/README.md`, A write). No limit,
+  since a limit is a refusal of a read: a Byte Sequence made of more than 134,217,728 octets is
+  refused with the writer's `BYTE_SEQUENCE_SIZE`, a reason of a value as `INTEGER_RANGE` is
   (ltr8-io/ltr8-http-structuredfields#9), and no case states it. A 0 is a figure set, as
   ltr8-datetime has it, and a port that cannot hold -1 passes the two cases that state it.
 
@@ -219,15 +221,31 @@ owner:
 | Read any of them from octets, a capability | `StructuredFieldParser.parse(byte[], from, to)` | | | | |
 | Read a range of a larger text | `StructuredFieldParser.parse(CharSequence, from, to)` | | | | |
 | Make a parser with `max_length` and `min_length` | `SfList.parser()`, `SfDictionary.parser()`, `SfItem.parser()`, then `maxLength`, `minLength` and `build()` | | | | |
-| Write a List, a Dictionary or an Item | `toString()`; a value refused as it is made | | | | |
-| A read's refusal | the sealed `StructuredFieldParserException`, over `StructuredFieldSyntaxException` (27 reasons, `index()`) and `StructuredFieldConstraintException` (`MIN_LENGTH`, `MAX_LENGTH`, `bound()`) | | | | |
-| A writer's refusal | `StructuredFieldValueException` (7 reasons), outside the sealed base | | | | |
+| Write a List, a Dictionary or an Item | `toString()`, which takes no option and holds no length; a value refused as it is made | | | | |
+| Write under `max_length` and `min_length` | none: no write takes an option, and the port declares `write_options` | | | | |
+| Write a text as given, the check of a write, a write by parts | none | | | | |
+| A read's refusal | the sealed `StructuredFieldParserException`, over `StructuredFieldSyntaxException` (27 reasons, `index()`) and `StructuredFieldConstraintException` (`MIN_LENGTH`, `MAX_LENGTH`, `bound()`, and no count, so the port declares `count`) | | | | |
+| A writer's refusal, the port's refusal for a value it cannot write | `StructuredFieldValueException` (8 reasons), outside the sealed base, thrown where the value is made | | | | |
 
-The Java's `main` has the writer's seven reasons of section 4.1, and makes a Byte Sequence of any
-number of octets. ltr8-io/ltr8-http-structuredfields#9 asks it to refuse one of more than
-134,217,728 where it is made, with an eighth reason, `BYTE_SEQUENCE_SIZE`. Its pull request
-ltr8-io/ltr8-http-structuredfields-java#5 refuses it, at `7dee24a`, under the name proposed first,
-`BYTE_SEQUENCE_LENGTH`, which is also a reason of a read.
+The Java's `main` has the writer's eight reasons, `BYTE_SEQUENCE_SIZE` among them: it refuses a
+Byte Sequence of more than 134,217,728 octets where it is made
+(ltr8-io/ltr8-http-structuredfields#9, ltr8-io/ltr8-http-structuredfields-java#5).
+
+## A write
+
+A write is a value written by a format, under the options its read takes. By the family's rule a
+format holds a write as the read of the text it would write (ltr8-io-standards'
+`docs/project-model.md`, A format), and the suite states it at version 3 of the case format
+(`conformance/cases/README.md`, A write): a writer's reason first, then `min_length` and
+`max_length` of the text written, the default among them, with that text's code points as the
+count. The library becomes a format on the owner's word, on the first issue: "yes..
+structuredfields should also become a format. Do the conversion first." How its format is shaped
+is not decided here.
+
+The Java's `main` has no format: its parser reads, and a value is written by its `toString()`,
+which takes no option and holds no length. So its reader is to declare `write_options` and
+`count`, and its `main` fails the cases `differences.md` lists, where it writes past the default
+length and where it gives the reason of the part made first. No other port exists.
 
 The Java's values, under point 9 of the first issue and awaiting the owner: `SfList`,
 `SfDictionary`, `SfItem`, `InnerList` and `Parameters`; and the bare items `SfInteger` over a

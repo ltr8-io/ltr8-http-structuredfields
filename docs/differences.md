@@ -12,8 +12,10 @@ do otherwise, so that a port written next knows it is no defect.
 
 A port declares each capability of the suite it lacks, and its reader skips exactly the cases a
 declaration marks. The suite's README lists them under The capabilities: `octets`,
-`lone_surrogates`, and each reason of the writer, `KEY`, `INTEGER_RANGE`, `DECIMAL_RANGE`,
-`STRING_CHARACTER`, `TOKEN`, `DATE_RANGE` and `DISPLAY_STRING_SCALAR`. The writer's
+`lone_surrogates`, each reason of the writer, `KEY`, `INTEGER_RANGE`, `DECIMAL_RANGE`,
+`STRING_CHARACTER`, `TOKEN`, `DATE_RANGE` and `DISPLAY_STRING_SCALAR`, and `write_options`; and
+the two capabilities of an answer, `write_reasons` and `count`, which skip no case but leave that
+part of an answer uncompared. The writer's
 `BYTE_SEQUENCE_SIZE` is no capability: no case states it, so no port declares it, and a
 declaration of it would mark no case. Each host of the five languages makes a value of 134,217,729
 octets, on a 32-bit platform or wider: a Java array holds up to 2^31 - 1, and a JavaScript
@@ -22,7 +24,30 @@ could not would have no such value to refuse, and its entry here would say so.
 
 | Port | Declares it lacks |
 | --- | --- |
-| Java | nothing: it reads octets, holds a lone surrogate in a `String`, and refuses each value the writer refuses |
+| Java | at its `SUITE_PIN`, `b2dca7f`, of version 2: nothing. Its `main` reads octets, holds a lone surrogate in a `String`, and refuses each value the writer refuses. Read at version 3, it lacks `write_options`, since its write, `toString()`, takes no option, and `count`, since `StructuredFieldConstraintException` carries `bound()` and no count: its reader is to declare both when it reads version 3 |
+
+## What the Java's `main` does that the suite does not allow
+
+Neither of these is a difference on purpose, and neither is decided here. Each is what the Java's
+`main` does today, against a rule the suite states. The Java's reader pins `b2dca7f`, written to
+version 2, which held a write's refusal to its verdict alone and stated no write under a length,
+so nothing fails today. Read at this commit, its `main` fails these 7 cases:
+
+- **A value of two faults is refused for the part made first.** Section 4.1 meets a key before
+  its value, and the suite states that order (its README, The writer's reasons). The Java judges
+  each part of a value where the caller makes it, so the part made first refuses: in
+  `write-refusals.two.1`, a Dictionary's key `A` over an Integer of 1,000,000,000,000,000, it
+  gives `INTEGER_RANGE` where the suite says `KEY`; in `write-refusals.two.4`, an Item's parameter
+  `K` over a String holding U+0000, `STRING_CHARACTER`; in `write-refusals.two.8`, an Inner
+  List's parameter `A` over an empty Token, `TOKEN`. Whether the writer's reasons stay judged where
+  a value is made, or move to the write, is one of the choices of the proposal for this library's
+  format, its section on the refusals, which the owner has parked.
+- **A write of no option is bounded by no length.** The Java's `toString()` writes a value whose
+  text passes the default `max_length` of 32,768 code points, where the suite refuses it for
+  `max_length` with its count: `choice-length-limit.write-default.item.32769`,
+  `.write-default.list.32769` and `.write-default.dictionary.32769`, and the write of the value
+  read of `choice-length-limit.spelling.default.32769`, a List read in 32,768 code points and
+  written in 32,769.
 
 ## Ones that change an answer
 
@@ -44,10 +69,9 @@ None.
   and the index less the range's start is the count of code points in every case.
 - **A value is judged as it is made.** The Java refuses a value RFC 9651 section 4.1 could not
   write when the caller makes it, with `StructuredFieldValueException` and one of the writer's
-  seven reasons, so that a value that exists can always be written; its `toString()` is the text.
-  The Java's `main` makes a Byte Sequence of any number of octets: the eighth reason,
-  `BYTE_SEQUENCE_SIZE`, is not yet in it (`surface.md`, The questions).
-  Its reader asks a write case by making the value. The writer's refusal is no
+  eight reasons, `BYTE_SEQUENCE_SIZE` among them, so that a value that exists can always be
+  written; its `toString()` is the text. Its reader asks a write case by making the value. A value
+  of two faults is the one place this changes an answer (above). The writer's refusal is no
   `StructuredFieldParserException`, the sealed base of a read's refusals, as point 6 of the first
   issue proposes; it awaits the owner.
 - **A Decimal is rounded as it is made.** Section 4.1.5 rounds a Decimal when it is written. The
