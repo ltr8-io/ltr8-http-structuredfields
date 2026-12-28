@@ -593,9 +593,10 @@ def main() -> None:
     for fault in faults:
         print(fault)
     # The contract's checks run whatever the hub's found, so that every fault is named.
+    # Given the hub's faults, its last line counts them with its own.
     status = 0
     try:
-        lc.main_check(SPEC, cases, None if args.cases else write_cases.families)
+        lc.main_check(SPEC, cases, None if args.cases else write_cases.families, faults)
     except SystemExit as stop:
         status = 1 if stop.code else 0
     except Exception as e:
