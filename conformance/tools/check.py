@@ -5,24 +5,29 @@ limits; its table of the working group's tests against the files carried in
 ``../structured-field-tests/``, and those files against the digests ``SOURCES.txt`` gives; that
 the suite is as ``write_cases.py`` writes it, with no file it does not write; that the README's
 table of choices names, row by row, exactly the cases ``write_cases.choices`` finds resting on each;
-that its table of the writer's reasons lists each, those no case states among them; and that both
-writers refuse for the reasons listed and no other, each that no case states past its bound alone.
-Exits 1 on any fault, naming each.
+that its table of the writer's reasons lists each, those no case states among them; that its list
+of the spellings out of bounds is the suite's; that every ``value`` case is written or refused as
+this checker's own write of section 4.1 under the case's options answers, its count among it; and
+that the three writers refuse for the reasons listed and no other, each that no case states past
+its bound alone. Exits 1 on any fault, naming each.
 
 usage: check.py [--cases DIR]
 
-Given ``--cases``, it checks that directory and not the hub's, and skips the comparison with the
-writer: it is how a copy with planted faults is checked.
+Given ``--cases``, it checks that directory and not the hub's, and in place of the comparison of
+files with the writer, compares each case with the case of its id the writer derives, naming each
+that differs: it is how a copy with planted faults is checked.
 """
 
 from __future__ import annotations
 
 import argparse
 import base64
+import binascii
 import hashlib
 import inspect
 import re
 import sys
+from fractions import Fraction
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -117,11 +122,151 @@ def a_dictionary(v) -> str | None:
     return entries(v, member)
 
 
+# This checker's own write of a value, by section 4.1 and the README's rule of a write, apart from
+# both of write_cases.py's means: the value as the case states it, never a Python value made by
+# write_cases.py. It is ``write`` of each format, so that the shared checker holds every ``value``
+# case to it, both ways. It answers every value of the shape, under every options, and returns.
+
+DEFAULT_MOST = 32_768  # the README's The options, apart from write_cases.MAX_LENGTH
+GREATEST_MOST = 262_144
+BYTE_SEQUENCE_MOST = 134_217_728  # octets; the README's row of BYTE_SEQUENCE_SIZE
+KEY_FIRST = frozenset("abcdefghijklmnopqrstuvwxyz*")
+KEY_LATER = KEY_FIRST | frozenset("0123456789_-.")
+LETTERS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")
+TOKEN_LATER = LETTERS | frozenset("0123456789!#$%&'*+-.^_`|~:/")
+RANGE = 10**15  # an Integer's and a Date's magnitude is less than this
+NO_PARSER = ("reason", "no parser: the options make none, and a value states no such options")
+
+
+class Unwritable(Exception):
+    def __init__(self, reason: str):
+        super().__init__(reason)
+        self.reason = reason
+
+
+def chars(v) -> str:
+    """A text value of the contract as a Python string: an array of code points is joined."""
+    return v if isinstance(v, str) else "".join(map(chr, v))
+
+
+def own_key(v) -> str:
+    k = chars(v)
+    if not k or k[0] not in KEY_FIRST or any(c not in KEY_LATER for c in k):
+        raise Unwritable("KEY")
+    return k
+
+
+def own_decimal(v: str) -> str:
+    thousandths = round(Fraction(v) * 1000)  # half to even, as section 4.1.5 rounds
+    units, places = divmod(abs(thousandths), 1000)
+    if units >= 10**12:
+        raise Unwritable("DECIMAL_RANGE")
+    sign = "-" if thousandths < 0 else ""
+    return f"{sign}{units}." + (str(places).rjust(3, "0").rstrip("0") or "0")
+
+
+def own_bare(bare: dict) -> str:
+    ((kind, v),) = bare.items()
+    if kind == "integer":
+        if abs(int(v)) >= RANGE:
+            raise Unwritable("INTEGER_RANGE")
+        return str(int(v))
+    if kind == "date":
+        if abs(int(v)) >= RANGE:
+            raise Unwritable("DATE_RANGE")
+        return "@" + str(int(v))
+    if kind == "decimal":
+        return own_decimal(v)
+    if kind == "string":
+        t = chars(v)
+        if any(not 0x20 <= ord(c) <= 0x7E for c in t):
+            raise Unwritable("STRING_CHARACTER")
+        return '"' + "".join("\\" + c if c in '"\\' else c for c in t) + '"'
+    if kind == "token":
+        t = chars(v)
+        if not t or (t[0] not in LETTERS and t[0] != "*") or any(c not in TOKEN_LATER for c in t):
+            raise Unwritable("TOKEN")
+        return t
+    if kind == "byte_sequence":
+        if len(v) // 2 > BYTE_SEQUENCE_MOST:
+            raise Unwritable("BYTE_SEQUENCE_SIZE")
+        return ":" + binascii.b2a_base64(binascii.unhexlify(v), newline=False).decode() + ":"
+    if kind == "boolean":
+        return "?1" if v else "?0"
+    t = chars(v)
+    if any(0xD800 <= ord(c) <= 0xDFFF for c in t):
+        raise Unwritable("DISPLAY_STRING_SCALAR")
+    raw = t.encode("utf-8")
+    return (
+        '%"'
+        + "".join(chr(o) if 0x20 <= o <= 0x7E and o not in b'%"' else f"%{o:02x}" for o in raw)
+        + '"'
+    )
+
+
+def own_parameters(entries: list) -> str:
+    out = ""
+    for e in entries:
+        out += ";" + own_key(e["key"])
+        if e["value"] != {"boolean": True}:
+            out += "=" + own_bare(e["value"])
+    return out
+
+
+def own_member(m: dict) -> str:
+    if "inner_list" in m:
+        return (
+            "(" + " ".join(map(own_member, m["inner_list"])) + ")" + own_parameters(m["parameters"])
+        )
+    return own_bare(m["bare_item"]) + own_parameters(m["parameters"])
+
+
+def own_text(fmt: str, value) -> str:
+    if fmt == "item":
+        return own_member(value)
+    if fmt == "list":
+        return ", ".join(map(own_member, value))
+    out = []
+    for m in value:
+        name = own_key(m["key"])
+        if m["value"].get("bare_item") == {"boolean": True}:
+            out.append(name + own_parameters(m["value"]["parameters"]))
+        else:
+            out.append(name + "=" + own_member(m["value"]))
+    return ", ".join(out)
+
+
+def own_write(fmt: str):
+    """The write of ``fmt``: a writer's reason first, then the text's length as a read of it would
+    be judged, ``min_length`` and then ``max_length``, with the count of its code points."""
+
+    def write(value, options) -> tuple:
+        if not isinstance(options, dict) or set(options) - {"min_length", "max_length"}:
+            return NO_PARSER
+        figures = [options.get(n) for n in ("min_length", "max_length")]
+        if any(f is not None and type(f) is not int for f in figures):
+            return NO_PARSER
+        least = 0 if figures[0] is None else figures[0]
+        most = DEFAULT_MOST if figures[1] is None else figures[1]
+        if not (1 <= most <= GREATEST_MOST and 0 <= least <= most):
+            return NO_PARSER
+        try:
+            text = own_text(fmt, value)
+        except Unwritable as refused:
+            return ("reason", refused.reason)
+        except (KeyError, TypeError, ValueError, AttributeError, IndexError) as e:
+            return ("reason", f"no value of the shape: {type(e).__name__}")
+        count = len(text)  # section 4.1 writes ASCII alone, one code point a character
+        if count < least:
+            return ("constraint", "min_length", count)
+        if count > most:
+            return ("constraint", "max_length", count)
+        return ("written", text)
+
+    return write
+
+
 OPTIONS = dict.fromkeys(write_cases.LENGTHS, lc.an_int(-lc.LARGEST))
-REASONS = {
-    **dict.fromkeys(write_cases.READ_REASONS, True),
-    **{r: False for r in write_cases.WRITE_REASONS if r not in write_cases.READ_REASONS},
-}
 SPEC = lc.Spec(
     {
         name: lc.Format(
@@ -130,11 +275,13 @@ SPEC = lc.Spec(
             octets=True,
             written=True,
             options=OPTIONS,
-            reasons=REASONS,
+            reasons=dict.fromkeys(write_cases.READ_REASONS, True),
+            write_reasons=frozenset(write_cases.WRITE_REASONS + write_cases.UNSTATED_WRITE_REASONS),
             constraints=frozenset(OPTIONS),
             defaults=frozenset({"max_length"}),
             value=value,
             options_refused=True,
+            write=own_write(name),
         )
         for name, value in (("list", a_list), ("dictionary", a_dictionary), ("item", item))
     }
@@ -158,7 +305,7 @@ def case_faults(cases_dir: Path) -> list[str]:
     return faults
 
 
-WRITER_TABLE = "| Reason | What the writer refuses |"
+WRITER_TABLE = "| Reason | Of | What is wrong |"
 
 
 def writer_faults(readme: Path) -> list[str]:
@@ -208,14 +355,19 @@ def places(bare: dict) -> list[tuple[str, object]]:
 GIVEN = {
     "steps.py": (lambda: inspect.getsource(steps.Writer), r'Refused\("([A-Z0-9_]+)", None\)'),
     "machine.py": (lambda: inspect.getsource(machine), r'Stop\("([A-Z0-9_]+)"\)'),
+    "check.py": (
+        lambda: "".join(inspect.getsource(f) for f in (own_key, own_decimal, own_bare)),
+        r'Unwritable\("([A-Z0-9_]+)"\)',
+    ),
 }
 
 
 def bound_faults(readme: Path) -> list[str]:
-    """Both writers against the README's writer's reasons: each refuses for the reasons listed and
-    no other. Each reason no case states has a bound, a figure both writers hold and the README's
-    row states; with the bound set small for the run, each writes a value at it, as the other does,
-    and refuses one and two past it for that reason, wherever the value stands."""
+    """The three writers, write_cases.py's two and this checker's own, against the README's
+    writer's reasons: each refuses for the reasons listed and no other. Each reason no case states
+    has a bound, a figure each writer holds and the README's row states; with the bound set small
+    for the run, each writes a value at it, as the others do, and refuses one and two past it for
+    that reason, wherever the value stands."""
     listed = set(write_cases.WRITE_REASONS) | set(write_cases.UNSTATED_WRITE_REASONS)
     faults = []
     for name, (source, refusal) in GIVEN.items():
@@ -246,10 +398,10 @@ def bound_faults(readme: Path) -> list[str]:
     for reason, (figure, constant, bare, text) in UNSTATED_BOUNDS.items():
         if f"{figure:,}" not in rows.get(reason, ""):
             faults.append(f"README.md: the row of {reason} does not state {figure:,}")
-        modules = (steps, machine)
+        modules = (steps, machine, sys.modules[__name__])
         held = [getattr(m, constant, None) for m in modules]
         faults += [
-            f"{m.__name__}.py: {constant} is {value}, not {figure}"
+            f"{Path(m.__file__).name}: {constant} is {value}, not {figure}"
             for m, value in zip(modules, held, strict=True)
             if value != figure
         ]
@@ -260,11 +412,18 @@ def bound_faults(readme: Path) -> list[str]:
                 for fmt, value in places(bare(n)):
                     one = write_cases.write_answer(fmt, value)
                     other = write_cases.machine_write(fmt, value)
+                    own = own_write(fmt)(value, {})
+                    own = ("refused", own[1]) if own[0] == "reason" else own
                     want = ("refused", reason) if n > SMALL else ("written", one[1])
-                    if one != want or other != want or (n == SMALL and text(n) not in one[1]):
+                    if (
+                        one != want
+                        or other != want
+                        or own != want
+                        or (n == SMALL and text(n) not in one[1])
+                    ):
                         faults.append(
                             f"{reason}: a {fmt} of {n} octets under a bound of {SMALL}: steps.py"
-                            f" answers {one}, machine.py {other}"
+                            f" answers {one}, machine.py {other}, check.py {own}"
                         )
         finally:
             for m, value in zip(modules, held, strict=True):
@@ -341,6 +500,54 @@ def choice_faults(readme: Path) -> list[str]:
     ]
 
 
+def spelled_faults(cases_dir: Path) -> list[str]:
+    """The README's list of the spellings out of bounds, under A write, against the accepted cases
+    whose ``written`` breaks a bound of a length of the case, set or by the default, both ways."""
+    lines = (cases_dir / "README.md").read_text(encoding="utf-8").splitlines()
+    text = " ".join(section(lines, "## A write"))
+    # The list is the ids between "both ways:" and the sentence after it, "The last is".
+    start = text.find("both ways: ")
+    end = text.find(". The last is", start)
+    listed = set(re.findall(r"`([a-z0-9.-]+)`", text[start:end])) if 0 <= start < end else set()
+    defaults = {name: (DEFAULT_MOST, frozenset()) for name in SPEC.formats}
+    found = set()
+    for path in lc.family_files(cases_dir):
+        data = lc.read_file(path, [])
+        for case in data["cases"] if data else []:
+            fmt = SPEC.formats.get(case.get("format"))
+            if fmt is not None and lc.written_refusal(case, fmt, defaults) is not None:
+                found.add(case["id"])
+    if not listed:
+        return ["README.md: A write lists no spellings out of bounds"]
+    return [
+        f"README.md: {cid} is {'a spelling out of bounds not listed' if cid in found else 'listed'}"
+        f"{'' if cid in found else ', and no spelling out of bounds'}"
+        for cid in sorted(found ^ listed)
+    ]
+
+
+def derived_faults(cases_dir: Path) -> list[str]:
+    """Each case of a directory against the case of its id that ``write_cases.py`` derives, by its
+    two means: so that ``--cases`` names each case whose answer differs, a planted one among them,
+    and each id that is the writer's and missing, or no id of the writer's."""
+    derived = {c["id"]: c for f in write_cases.families()[0] for c in f.cases}
+    faults, seen = [], set()
+    for path in lc.family_files(cases_dir):
+        data = lc.read_file(path, [])
+        for case in data["cases"] if data else []:
+            cid = case.get("id") if isinstance(case, dict) else None
+            seen.add(cid)
+            if cid not in derived:
+                faults.append(f"{path.name}: {cid}: no case of that id is derived")
+            elif case != derived[cid]:
+                keys = sorted(
+                    k for k in set(case) | set(derived[cid]) if case.get(k) != derived[cid].get(k)
+                )
+                faults.append(f"{path.name}: {cid}: differs from the case derived, in {keys}")
+    faults += [f"{cid}: derived, and not in {cases_dir}" for cid in sorted(set(derived) - seen)]
+    return faults
+
+
 def stray_faults(cases_dir: Path) -> list[str]:
     return [
         f"{p.name}: in the suite, and not written by write_cases.py"
@@ -355,13 +562,18 @@ def main() -> None:
     cases = args.cases or HERE.parent / "cases"
     faults = case_faults(cases) + working_group_faults(cases / "README.md")
     faults += writer_faults(cases / "README.md") + bound_faults(cases / "README.md")
+    faults += spelled_faults(cases)
+    if args.cases:
+        faults += derived_faults(cases)
     if not args.cases:
         faults += choice_faults(cases / "README.md") + stray_faults(cases)
     for fault in faults:
         print(fault)
-    if faults:
-        sys.exit(1)
-    lc.main_check(SPEC, cases, None if args.cases else write_cases.families)
+    # The contract's checks run whatever the hub's found, so that every fault is named.
+    try:
+        lc.main_check(SPEC, cases, None if args.cases else write_cases.families)
+    except SystemExit as stop:
+        sys.exit(1 if faults or stop.code else 0)
 
 
 if __name__ == "__main__":

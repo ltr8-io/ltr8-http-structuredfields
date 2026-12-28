@@ -99,7 +99,7 @@ WRITE_REASONS = (
 )
 # The writer's reasons no case states: a Byte Sequence of more than 134,217,728 octets is no value a
 # file of the suite can hold. Each port's own tests hold it (../../docs/adding-a-port.md), and
-# check.py holds both writers to it.
+# check.py holds this script's two writers and its own to it.
 UNSTATED_WRITE_REASONS = ("BYTE_SEQUENCE_SIZE",)
 
 # The choices of ../cases/README.md, in its order: the name, and the reading of steps.py that
@@ -165,14 +165,14 @@ def first(answer_of, *args):
 def read_answer(fmt: str, text: str, options: dict, alt=frozenset(), default=MAX_LENGTH):
     broken = length_refusal(options, len(text), default)
     if broken:
-        return ("constraint", broken)
+        return ("constraint", broken, len(text))
     return first(steps.read, fmt, text, alt, None if alt else imports.observe)
 
 
 def octets_answer(fmt: str, data: bytes, options: dict, alt=frozenset(), default=MAX_LENGTH):
     broken = length_refusal(options, count_octets(data), default)
     if broken:
-        return ("constraint", broken)
+        return ("constraint", broken, count_octets(data))
     return first(steps.read_octets, fmt, data, alt)
 
 
@@ -181,24 +181,35 @@ def machine_answer(fmt: str, subject, options: dict):
         return ("options",)
     broken = machine.length_broken(options, subject)
     if broken:
-        return ("constraint", broken)
+        return ("constraint", broken, machine.code_points_of(subject))
     if isinstance(subject, bytes):
         return first(machine.read_octets, fmt, subject)
     return first(machine.read, fmt, subject)
 
 
-def write_answer(fmt: str, value, alt=frozenset()):
+def write_answer(fmt: str, value, alt=frozenset(), options=None):
+    """The write of ``value`` by ``steps.py``, under ``options``: its text, a writer's reason judged
+    first, or the length the text breaks, judged as a read of it would be, with its count. With no
+    ``options``, the text section 4.1 writes, judged by no length: the ``written`` of a value read."""
     try:
-        return ("written", steps.write(fmt, value, alt))
+        text = steps.write(fmt, value, alt)
     except steps.Refused as refused:
         return ("refused", refused.reason)
+    if options is None:
+        return ("written", text)
+    broken = length_refusal(options, len(text))
+    return ("constraint", broken, len(text)) if broken else ("written", text)
 
 
-def machine_write(fmt: str, value):
+def machine_write(fmt: str, value, options=None):
     try:
-        return ("written", machine.write(fmt, value))
+        text = machine.write(fmt, value)
     except machine.Stop as stop:
         return ("refused", stop.reason)
+    if options is None:
+        return ("written", text)
+    broken = machine.length_broken(options, text)
+    return ("constraint", broken, machine.code_points_of(text)) if broken else ("written", text)
 
 
 def decimals(value) -> list[str]:
@@ -293,7 +304,7 @@ class Suite:
         elif answer[0] == "refused":
             case["refused"] = {"reason": answer[1], "index": answer[2]}
         else:
-            case["refused"] = {"constraint": answer[1]}
+            case["refused"] = {"constraint": answer[1], "count": answer[2]}
         if oracle is not None:
             held(cid, oracle, answer, case.get("written"))
         self.moves(cid, fmt, text, options, answer, lines)
@@ -323,16 +334,25 @@ class Suite:
         if answer[0] == "accepted" and fmt != "item" and not answer[1]:
             self.rest(cid, "empty-written")
 
-    def write(self, cases, cid, fmt, value, oracle=None) -> tuple:
-        """A case of a value written as ``fmt``."""
-        answer = write_answer(fmt, value)
-        other = machine_write(fmt, value)
+    def write(self, cases, cid, fmt, value, oracle=None, options=None) -> tuple:
+        """A case of a value written as ``fmt``, under ``options``, which must make a parser: a
+        ``value`` states no refused options."""
+        options = options or {}
+        if not builds(options) or not machine.parser_made(options):
+            raise SystemExit(f"{cid}: a value written under {options}, which make no parser")
+        answer = write_answer(fmt, value, options=options)
+        other = machine_write(fmt, value, options)
         if answer != other:
             raise SystemExit(f"{cid}: {fmt} written: steps {answer}, machine {other}")
-        case = {"id": cid, "format": fmt, "value": jsonable(value)}
+        case = {"id": cid, "format": fmt}
+        if options:
+            case["options"] = dict(options)
+        case["value"] = jsonable(value)
         if answer[0] == "written":
-            written_back(cid, fmt, value, answer[1])
+            written_back(cid, fmt, value, answer[1], options)
             case["written"] = answer[1]
+        elif answer[0] == "constraint":
+            case["refused"] = {"constraint": answer[1], "count": answer[2]}
         else:
             case["refused"] = {"reason": answer[1]}
         if oracle is not None:
@@ -340,7 +360,7 @@ class Suite:
                 raise SystemExit(f"{cid}: the working group's test answers otherwise: {answer}")
             if answer[0] == "written" and oracle.canonical != answer[1]:
                 raise SystemExit(f"{cid}: written {answer[1]!r}, canonical {oracle.canonical!r}")
-        if write_answer(fmt, value, frozenset({"empty-refused"})) != answer:
+        if write_answer(fmt, value, frozenset({"empty-refused"}), options) != answer:
             self.rest(cid, "empty-written")
         cases.append(case)
         return answer
@@ -355,18 +375,27 @@ def written_text(cid: str, fmt: str, value) -> str:
     return answer[1]
 
 
-def written_back(cid: str, fmt: str, value, text: str) -> None:
+def written_back(cid: str, fmt: str, value, text: str, options=None) -> None:
+    """A text written read back by both means, under the options it was written under, to the value
+    it was written from, its Decimals rounded: the rule of a write."""
     for decimal in decimals(value):
         if imports.decimal_text(decimal) != machine.rounded_decimal(decimal):
             raise SystemExit(f"{cid}: ltr8-number writes {decimal} otherwise")
     want = rounded(value)
-    for name, read in (("steps", steps.read), ("machine", machine.read)):
-        try:
-            back = read(fmt, text)
-        except (steps.Refused, machine.Stop) as refused:
-            raise SystemExit(
-                f"{cid}: {text[:60]!r} written is refused by {name}: {refused}"
-            ) from None
+    if options is None:
+        answers = (
+            ("steps", first(steps.read, fmt, text)),
+            ("machine", first(machine.read, fmt, text)),
+        )
+    else:
+        answers = (
+            ("steps", read_answer(fmt, text, options)),
+            ("machine", machine_answer(fmt, text, options)),
+        )
+    for name, answer in answers:
+        if answer[0] != "accepted":
+            raise SystemExit(f"{cid}: {text[:60]!r} written is refused by {name}: {answer}")
+        back = answer[1]
         if back != want:
             raise SystemExit(f"{cid}: {text[:60]!r} reads back by {name} to {back}, not {want}")
 
@@ -1605,7 +1634,8 @@ def write_refusals(w: Suite) -> None:
         "write-refusals",
         "Values RFC 9651 section 4.1 cannot write: a key, an Integer, a Decimal, a String, a"
         " Token, a Date and a Display String outside what it writes, alone, as a parameter and in"
-        " each container, and values of two faults, refused for the first written.",
+        " each container; values of two faults, refused for the first written; and values refused"
+        " for their writer's reason before a length their text would break, set or by default.",
     )
     t = b("token", "t")
     bad_bares = [
@@ -1707,6 +1737,29 @@ def write_refusals(w: Suite) -> None:
     ]
     for k, (fmt, value) in enumerate(two, 1):
         w.write(cases, f"write-refusals.two.{k}", fmt, value)
+    # A writer's reason is judged first, before the lengths, set or by default: each value under a
+    # length its text would break, or that would break the default, is refused for its reason.
+    long = "a" * (2 * MAX_LENGTH)
+    order = [
+        ("item", item(b("string", "\x00" + "a" * 10)), {"max_length": 5}),
+        ("item", item(b("token", "")), {"min_length": 5}),
+        ("dictionary", [{"key": "A", "value": item(b("token", "a" * 20))}], {"max_length": 3}),
+        ("item", item(b("integer", "1000000000000000")), {"max_length": 1}),
+        ("item", item(b("decimal", "1000000000000.0")), {"max_length": 2}),
+        ("item", item(b("date", "1000000000000000")), {"min_length": 30}),
+        ("list", [item(b("display_string", "\ud800" + "a" * 5))], {"max_length": 3}),
+        ("item", item(b("string", "\x00" + long)), {}),
+        ("list", [item(b("token", long)), item(b("token", ""))], {}),
+        (
+            "dictionary",
+            [{"key": long.lower(), "value": item(t)}, {"key": "B", "value": item(t)}],
+            {},
+        ),
+        ("item", item(b("token", long), [("k", b("integer", "-1000000000000000"))]), {}),
+        ("list", [item(b("date", "1000000000000000"))], {"min_length": 1, "max_length": 1}),
+    ]
+    for k, (fmt, value, options) in enumerate(order, 1):
+        w.write(cases, f"write-refusals.order.{k}", fmt, value, None, options)
 
 
 def sampled(w: Suite) -> None:
@@ -1815,8 +1868,10 @@ def length_limit(w: Suite) -> None:
     cases = w.family(
         "choice-length-limit",
         "Fields at the length limit and past it, by default, set lower and set higher to the"
-        " ceiling, and at and below a least length; a length counted in code points; and options"
-        " on the length that build no parser.",
+        " ceiling, and at and below a least length; a length counted in code points; options on"
+        " the length that build no parser; values written under the same lengths, refused with the"
+        " count of the text written; and texts whose text written breaks the bound they were read"
+        " within.",
     )
     shapes = {
         "item": points,
@@ -1953,6 +2008,141 @@ def length_limit(w: Suite) -> None:
         cases, "choice-length-limit.byte-sequence.ceiling", "item", filling, {"max_length": CEILING}
     )
     w.read(cases, "choice-length-limit.byte-sequence.default", "item", filling)
+    write_lengths(w, cases)
+    spellings(w, cases)
+
+
+def write_lengths(w: Suite, cases: list) -> None:
+    """Values written under the lengths, which hold a write as they hold the read of the text it
+    would write: by default, set, at the ceiling and at a least length, each at its bound and on
+    either side, the count the code points of the text written."""
+    t = b("token", "a")
+    values = {
+        "item": lambda n: item(b("string", "a" * (n - 2))),
+        "list": lambda n: [item(t), item(b("string", "a" * (n - 5)))],
+        "dictionary": lambda n: [{"key": "a", "value": item(b("string", "a" * (n - 4)))}],
+    }
+    for fmt, make in values.items():
+        for n in (MAX_LENGTH - 1, MAX_LENGTH, MAX_LENGTH + 1):
+            w.write(cases, f"choice-length-limit.write-default.{fmt}.{n}", fmt, make(n))
+    for most in (1, 2, 10, 1024):
+        for n in (most - 1, most, most + 1):
+            if n >= 1:
+                w.write(
+                    cases,
+                    f"choice-length-limit.write-set.{most}.{n}",
+                    "item",
+                    item(b("token", "a" * n)),
+                    options={"max_length": most},
+                )
+    for n in (CEILING, CEILING + 1):
+        w.write(
+            cases,
+            f"choice-length-limit.write-ceiling.{n}",
+            "list",
+            values["list"](n),
+            options={"max_length": CEILING},
+        )
+    for least in (0, 1, 5):
+        for n in (least - 1, least, least + 1):
+            if n >= 0:
+                w.write(
+                    cases,
+                    f"choice-length-limit.write-least.{least}.{n}",
+                    "list",
+                    [item(b("token", "a" * n))] if n else [],
+                    options={"min_length": least},
+                )
+    for n in (4, 3, 5):
+        w.write(
+            cases,
+            f"choice-length-limit.write-least.equal.{n}",
+            "item",
+            item(b("token", "abcde"[:n])),
+            options={"min_length": 4, "max_length": 4},
+        )
+    for name, fmt, value, n in WRITE_COUNTS:
+        bounds = ({"max_length": n - 1}, {"max_length": n}, {"min_length": n + 1})
+        for k, options in enumerate(bounds, 1):
+            answer = w.write(
+                cases, f"choice-length-limit.write-count.{name}.{k}", fmt, value, None, options
+            )
+            got = answer[2] if answer[0] == "constraint" else len(answer[-1])
+            if answer[0] == "refused" or got != n:
+                raise SystemExit(
+                    f"write-count.{name}: written in other than {n} code points: {answer}"
+                )
+
+
+# Values whose text written counts otherwise than the value, each with the code points of that text,
+# by hand: so that a count of the value, of its octets or of a text spelt otherwise fails a case.
+WRITE_COUNTS = (
+    ("display-string", "item", item(b("display_string", "\u00fc")), 9),
+    ("supplementary", "item", item(b("display_string", "\U0001f600")), 15),
+    ("string-escape", "item", item(b("string", 'a"b')), 6),
+    ("byte-sequence", "item", item(b("byte_sequence", "00")), 6),
+    ("decimal-rounded", "item", item(b("decimal", "1.0005")), 3),
+    ("decimal", "item", item(b("decimal", "-1.25")), 5),
+    ("boolean-member", "dictionary", [{"key": "abc", "value": item(b("boolean", True))}], 3),
+    ("boolean-parameter", "item", item(b("token", "a"), [("k", b("boolean", True))]), 3),
+    (
+        "members",
+        "dictionary",
+        [
+            {"key": "a", "value": item(b("token", "x"))},
+            {"key": "b", "value": item(b("token", "y"))},
+        ],
+        8,
+    ),
+    ("list-members", "list", [item(b("token", "a")), item(b("token", "b"))], 4),
+    (
+        "inner-list",
+        "list",
+        [{"inner_list": [item(b("token", "a")), item(b("token", "b"))], "parameters": []}],
+        5,
+    ),
+    ("date", "item", item(b("date", "-1")), 3),
+)
+
+
+def spellings(w: Suite, cases: list) -> None:
+    """Texts read within the case's bound whose text written breaks it, set or by default: each a
+    spelling out of bounds, whose value read the write refuses, and one of each kind that keeps
+    within it."""
+    w.read(cases, "choice-length-limit.spelling.longer", "dictionary", "a=1,b", {"max_length": 5})
+    w.read(cases, "choice-length-limit.spelling.shorter", "dictionary", "a=?1", {"min_length": 4})
+    w.read(cases, "choice-length-limit.spelling.decimal", "item", "1.50", {"min_length": 4})
+    w.read(cases, "choice-length-limit.spelling.inner-list", "list", "(a  b)", {"min_length": 6})
+    w.read(cases, "choice-length-limit.spelling.within", "dictionary", "a=1,b", {"max_length": 6})
+    w.read(cases, "choice-length-limit.spelling.within-least", "item", "1.50", {"min_length": 3})
+    for n in (MAX_LENGTH, MAX_LENGTH + 1):
+        text = '"' + "x" * (n - 5) + '",a'  # n - 1 code points read, n written
+        w.read(cases, f"choice-length-limit.spelling.default.{n}", "list", text)
+
+
+# The accepted cases whose text written breaks a bound of a length the text read keeps, set or by
+# default: the spellings out of bounds of the contract, each a write refused. ``complete`` holds the
+# suite to this list, both ways, and check.py the README's list to the suite.
+SPELLED = (
+    "choice-length-limit.spelling.longer",
+    "choice-length-limit.spelling.shorter",
+    "choice-length-limit.spelling.decimal",
+    "choice-length-limit.spelling.inner-list",
+    "choice-length-limit.spelling.default.32769",
+)
+
+
+def spelled(families: list[lc.Family]) -> list[str]:
+    """The accepted cases whose ``written`` breaks a bound of a length of the case, set or by the
+    default, by the shared rule the reader holds."""
+    defaults = {fmt: (MAX_LENGTH, frozenset()) for fmt in FORMATS}
+    fmt = lc.Format("any", constraints=frozenset(LENGTHS))
+    return [
+        c["id"]
+        for f in families
+        for c in f.cases
+        if lc.written_refusal(c, fmt, defaults) is not None
+    ]
 
 
 # Runs of digits longer than any length an import holds: of the Date, past ltr8-datetime's default
@@ -2209,13 +2399,14 @@ WRITTEN_ANCHORS = [
 
 
 # Options and lengths, and the verdict stated for each by hand: "options" where no parser is
-# made, a constraint's name, or the first reason of a read.
+# made, a constraint's name with the count of code points it was held to, or the first reason of a
+# read.
 A_LOT = "a" * 32_768
 OPTION_ANCHORS = [
     ("item", A_LOT, {}, "accepted"),
-    ("item", A_LOT + "a", {}, "max_length"),
+    ("item", A_LOT + "a", {}, ("max_length", 32_769)),
     ("item", A_LOT * 8, {"max_length": 262_144}, "accepted"),
-    ("item", A_LOT * 8 + "a", {"max_length": 262_144}, "max_length"),
+    ("item", A_LOT * 8 + "a", {"max_length": 262_144}, ("max_length", 262_145)),
     ("item", "a", {"max_length": 262_144}, "accepted"),
     ("item", "a", {"max_length": 262_145}, "options"),
     ("item", "a", {"max_length": 1}, "accepted"),
@@ -2224,24 +2415,24 @@ OPTION_ANCHORS = [
     ("item", "a", {"min_length": -1}, "options"),
     ("list", "", {"min_length": 0}, "accepted"),
     ("item", "abcde", {"min_length": 5, "max_length": 5}, "accepted"),
-    ("item", "abcd", {"min_length": 5, "max_length": 5}, "min_length"),
-    ("item", "abcdef", {"min_length": 5, "max_length": 5}, "max_length"),
+    ("item", "abcd", {"min_length": 5, "max_length": 5}, ("min_length", 4)),
+    ("item", "abcdef", {"min_length": 5, "max_length": 5}, ("max_length", 6)),
     ("item", "a", {"min_length": 6, "max_length": 5}, "options"),
-    ("item", "a", {"min_length": 32_768}, "min_length"),
+    ("item", "a", {"min_length": 32_768}, ("min_length", 1)),
     ("item", "a", {"min_length": 32_769}, "options"),
-    ("item", "abc", {"min_length": 4}, "min_length"),
+    ("item", "abc", {"min_length": 4}, ("min_length", 3)),
     ("item", "a,", {"min_length": 2}, "TRAILING_TEXT"),
     ("item", "\U0001f600" * 5, {"max_length": 5}, "NOT_ASCII"),
-    ("item", "\U0001f600" * 6, {"max_length": 5}, "max_length"),
+    ("item", "\U0001f600" * 6, {"max_length": 5}, ("max_length", 6)),
     ("item", "\ud800" * 5, {"max_length": 5}, "NOT_ASCII"),
-    ("item", "\ud800" * 6, {"max_length": 5}, "max_length"),
+    ("item", "\ud800" * 6, {"max_length": 5}, ("max_length", 6)),
     ("item", b"\xe2\x82" * 5, {"max_length": 5}, "NOT_ASCII"),
-    ("item", b"\xe2\x82" * 6, {"max_length": 5}, "max_length"),
-    ("item", b"\xed\xa0\x80", {"max_length": 2}, "max_length"),
+    ("item", b"\xe2\x82" * 6, {"max_length": 5}, ("max_length", 6)),
+    ("item", b"\xed\xa0\x80", {"max_length": 2}, ("max_length", 3)),
     ("item", b"\xed\xa0\x80", {"max_length": 3}, "NOT_ASCII"),
     ("item", b"\xf0\x9f\x98" * 3, {"max_length": 3}, "NOT_ASCII"),
-    ("item", b"\xf0\x9f\x98" * 3, {"max_length": 2}, "max_length"),
-    ("item", b"\xc0\xaf", {"max_length": 1}, "max_length"),
+    ("item", b"\xf0\x9f\x98" * 3, {"max_length": 2}, ("max_length", 3)),
+    ("item", b"\xc0\xaf", {"max_length": 1}, ("max_length", 2)),
     ("item", b"a\x80\xbf", {"min_length": 3, "max_length": 3}, "NOT_ASCII"),
 ]
 
@@ -2279,7 +2470,9 @@ def anchors() -> None:
         of = octets_answer if isinstance(subject, bytes) else read_answer
         one = ("options",) if not builds(options) else of(fmt, subject, options)
         for name, got in (("steps", one), ("machine", machine_answer(fmt, subject, options))):
-            verdict = got[1] if got[0] in ("refused", "constraint") else got[0]
+            verdict = (
+                got[1:3] if got[0] == "constraint" else got[1] if got[0] == "refused" else got[0]
+            )
             if verdict != stated:
                 raise SystemExit(f"the anchor of {options}: {name} answers {got[:2]}, not {stated}")
     for fmt, text, stated in ANCHORS:
@@ -2331,6 +2524,9 @@ def classes(family: lc.Family) -> set[tuple]:
                 found.add(("octets", fmt, verdict))
             elif "value" in case:
                 found.update(("kind", k) for k in kinds(case["value"]))
+                found.add(("value", fmt, verdict))
+                if "options" in case:
+                    found.add(("value-options", verdict))
             continue
         if name in ("tokens", "keys", "strings", "booleans", "byte-sequences", "display-strings"):
             m = SWEPT[name].fullmatch(text)
@@ -2513,6 +2709,7 @@ def needed() -> dict[str, set[tuple]]:
     out["no-utf8"] = {("octets", f, "NOT_ASCII") for f in FORMATS}
     out["writes"] = {("kind", k) for k in BARE_KINDS} | {("verdict", f, "written") for f in FORMATS}
     out["write-refusals"] = {("verdict", f, r) for f in FORMATS for r in WRITE_REASONS}
+    out["write-refusals"] |= {("value-options", r) for r in WRITE_REASONS}
     out["choice-length-limit"] = {
         ("verdict", f, v) for f in FORMATS for v in ("accepted", "max_length")
     }
@@ -2523,6 +2720,10 @@ def needed() -> dict[str, set[tuple]]:
         ("verdict", "list", "min_length"),
         ("octets", "item", "max_length"),
     }
+    out["choice-length-limit"] |= {
+        ("value", f, v) for f in FORMATS for v in ("written", "max_length")
+    } | {("value", f, "min_length") for f in ("item", "list", "dictionary")}
+    out["choice-length-limit"] |= {("value-options", v) for v in LENGTHS}
     for name in (
         "rfc-examples",
         "lists",
@@ -2561,6 +2762,11 @@ def complete(w: Suite) -> None:
     for name, _ in CHOICES:
         if not w.rests[name]:
             raise SystemExit(f"no case rests on the choice {name}")
+    found_spelled = spelled(w.families)
+    if sorted(found_spelled) != sorted(SPELLED):
+        raise SystemExit(
+            f"the spellings out of bounds are {sorted(found_spelled)}, not {sorted(SPELLED)}"
+        )
 
 
 def stray(directory: Path, suite: list[lc.Family]) -> list[Path]:

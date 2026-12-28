@@ -10,12 +10,12 @@ values, reasons, options and families.
 The cases are the first corpus, a proposal: the Java reads them, on its `main`, not released, and
 what they answer awaits the owner where this hub's sections say so.
 
-The cases are written to version 2 of the case format.
+The cases are written to version 3 of the case format.
 
 <!-- common: begin -->
 ## The version
 
-This is version 2 of the case format. The version is raised when a reader written to the last one
+This is version 3 of the case format. The version is raised when a reader written to the last one
 would misread a case. The hub's README states the version its cases are written to on a line of
 its own, before this contract, reading exactly `The cases are written to version N of the case
 format.`, and the hub's checker holds that line to the version it checks. A reader states the
@@ -78,50 +78,50 @@ A case is a JSON object with these keys, in this order:
 - `format`: a string, the question asked: one of the formats this README's table lists. A format
   reads a text to a value, writes a value as text, or both.
 - `options`: absent, or an object of the options the question is asked under, each named and valued
-  as this README's table of options says for the format. An option the object does not name is
-  unset, and one this README gives a default then holds it. Which reads the question is asked of
-  follows from the object (Judging a case). An option whose value is a list is the set the list
-  holds, never a way of saying the option is unset. A list this README says admits what it holds
-  admits nothing when it is empty, so no parser is made with it and the case refuses the options; a
-  list that excludes what it holds excludes nothing when it is empty, and the parser is made as the
-  options are written.
+  as this README's table of options says for the format, for its read and its write alike. An
+  option the object does not name is unset, and one this README gives a default then holds it.
+  Which reads and writes the question is asked of follows from the object (Judging a case). An
+  option whose value is a list is the set the list holds, never a way of saying the option is unset.
+  A list this README says admits what it holds admits nothing when it is empty, so no parser is made
+  with it and the case refuses the options; a list that excludes what it holds excludes nothing when
+  it is empty, and the parser is made as the options are written.
 - At most one of:
   - `input`: a text value (below), read by the format.
   - `octets`: a string of lower-case base16 digits, the octets read by a format this README says
     reads octets. It is used only where the octets are no UTF-8 of a text; a text's octets are
     stated as its `input`.
-  - `value`: a value, in the shape this README gives the format, written by it. A case that holds
-    one holds no `options`, since a write is asked of no parser, unless this README says that the
-    format's writer takes them.
+  - `value`: a value, in the shape this README gives the format, written by it under the case's
+    `options`, or under none where it holds none.
 - Then:
   - with `input` or `octets`, exactly one of `refused` and `accepted`, and `written` beside
     `accepted` exactly when this README says the format writes;
   - with `value`, exactly one of `refused` and `written`;
   - with none of the three, `refused`, holding `options`: the options build no parser.
 - `refused`: an object with exactly one of these, in this order:
-  - `reason`, a string, one of the format's reasons in this README, and `index`, an integer of
-    zero or more. With `input` or `octets`, the port refuses the text with its syntax refusal, of
-    that reason, at that index, and `index` is absent exactly where this README says the reason
-    names no position. With `value`, the port's writer refuses the value, and `index` is absent: a
-    value has no position. The reason is the case's name for why the value is refused, and a
-    port's writer refusal need not carry it as data (Judging a case).
-  - beside a `reason` and its `index`, possibly `value`, a text value. A case holds it only where
-    this README says that a refusal of the format carries a value, and the value holds nothing made
-    of the input, since a refusal holds nothing of it (Judging a case). The index is into the
-    caller's own text.
+  - `reason`, a string, and `index`, an integer of zero or more. With `input` or `octets`, the
+    reason is one of the format's reasons of a read in this README, and the port refuses the text
+    with its syntax refusal, of that reason, at that index, and `index` is absent exactly where
+    this README says the reason names no position. With `value`, the reason is a reason of a read
+    of the format or one of its writer's reasons (Judging a case, A writer's reason), the port's
+    write refuses the value for it, and `index` is absent: a value has no position.
   - `constraint`, a string, the name of the option broken, as `options` names it, which the case
     sets or which has a default; or of a rule this README lists for the format: one its parser
     holds every value to, which no option sets. The port refuses with its constraint refusal,
     naming that option or rule, and no index. What breaks it is the value read, from a text of the
     format, unless this README says that the constraint is on the text: then the text is refused
-    for it whether or not it is of the format. A port names a constraint as it names the option or
-    the rule, in its own casing: `allow_idn` is `ALLOW_IDN` or `allowIdn`, and nothing else.
+    for it whether or not it is of the format. With `value`, the port's write refuses the value
+    for it: the value breaks it, or the text the write would write breaks a length. A port names a
+    constraint as it names the option or the rule, in its own casing: `allow_idn` is `ALLOW_IDN` or
+    `allowIdn`, and nothing else.
+  - beside a `constraint` that bounds a length, `min_length`, `max_length` or `length`, and
+    beside no other, `count`: an integer of zero or more, the count the bound was held to
+    (Indexes and lengths).
   - `options`, the value `true`: building a parser with the case's options is refused.
 - `accepted`: the value read, in the shape this README gives the format. A format that answers
   only whether a text is of it reads no value: its `accepted` is `true` where the text is of it
   and `false` where it is not, and its `refused` is only ever the options.
-- `written`: a text value, the text the format writes for the value: the value read, for a case
-  with `input` or `octets`, or `value`.
+- `written`: a text value, the text the format writes for the value under the case's options: the
+  value read, for a case with `input` or `octets`, or `value`.
 
 ## Text values
 
@@ -157,8 +157,7 @@ first `i` code points. A port whose own index counts another unit, UTF-16 units 
 JavaScript or octets in Go and Rust, converts it before comparing. The conversion is exact: an
 index stands before a character or at the end, never inside one. A port's index that falls
 outside the text, or inside a character, fails the case: the reader never reads it as no index.
-A refusal's index is into the text read, the caller's own, whether or not the refusal holds a
-`value`.
+A refusal's index is into the text read, the caller's own.
 
 A length a format judges a text by, a whole number of quanta or a maximum, counts code points too,
 unless this README says otherwise for the format. Most texts are ASCII, where every unit agrees. A
@@ -171,11 +170,19 @@ their UTF-8 counts one, and so does each maximal subpart of an ill-formed sequen
 Standard, section 3.9), the one U+FFFD a decoder puts in its place: `E2 82` is one, and `ED A0 80`,
 the octets of an encoded surrogate, three.
 
+A refusal for a length holds its `count` in the unit of the length it bounds. Of a read, it is the
+code points of the text read, counted as above, or the value's own unit where this README says
+the option counts the value. Of a write, it is the same count of the text the write would have
+written, or of the value where the option counts the value. The bound the count was held to is no
+key of a case (Judging a case, A refusal's figures).
+
 ## Judging a case
 
-A case with no `options` is asked of every read the port has for the format: its plain reads and a
-parser made with no option. A case with `options` is asked of the parser made with them alone.
-The questions a port may answer for a format are these, and the hub's `docs/surface.md` gives each
+A case with no `options` is asked of every read and every write the port has for the format: its
+plain ones, and those of a parser made with no option. A case with `options` is asked of the
+parser made with them alone. A parser is what a port makes from options to read the format, and to
+write it where the format writes; in a port that has formats, it is the format made from them. The
+questions a port may answer for a format are these, and the hub's `docs/surface.md` gives each
 port's name for each:
 
 - a read that raises a refusal;
@@ -187,72 +194,227 @@ port's name for each:
 - the making of a parser from options;
 - the judgement of a value by the options, which answers the option or rule it breaks, or none;
 - why and where a text is refused, answered without raising;
-- a write.
+- a write of a value, of each host type the port writes for the format, into a text and, where the
+  port writes octets, into octets;
+- a write by parts;
+- a write of a text, which writes the text as given;
+- the check of a write, which answers whether a value, its parts or a text would be written.
 
 In a language that raises nothing, as Go and Rust, the read that raises a refusal is the one that
 returns it as an error. What this contract says of a refusal raised holds of one returned.
 
-A reader asks a case through every one of these its port has. A port that lacks a read of a range
-or a refusal answered without raising skips no case for it, and declares nothing; a port that
-cannot answer a case at all declares a capability (below). The reader holds each answer to the
-case:
+A reader asks a case through every one of these its port has. A port that lacks a question
+declares nothing for it and skips no case: it may have no read of a range, no refusal answered
+without raising, no write by parts, no write of a text, or no check of a write. A port that has
+the question but cannot ask a case of it declares a capability (below): one whose write takes no
+options declares `write_options`, and skips each `value` that holds an option this README's list
+of the writer's options does not. The reader holds each answer to the case:
 
 - **Refused, with a reason.** The raising read raises the port's syntax refusal for the format,
-  whose reason is the case's and whose index is the case's, or has none where the case states
-  none. Where this README says that a refusal of the format carries a value, it has the case's, or
-  none where the case states none. The refusal answered without raising gives the same. Every other
-  read refuses. A port that gives the format no raising read, only a boolean or an absent value, is
-  held to the verdict alone.
+  whose reason is the case's and whose index is the case's, or has none where the case states none.
+  The refusal answered without raising gives the same. Every other read refuses. A port that gives
+  the format no raising read, only a boolean or an absent value, is held to the verdict alone.
 - **Refused, with a constraint.** The raising read raises the port's constraint refusal, naming the
-  case's option or rule, and the refusal answered without raising names the same. Every other read
-  refuses. The judgement of the value names the same too. To have the value, the reader reads the
-  text again with the case's options, leaving out each that names a constraint on the value. One
-  that names a constraint on the text stays, and so does one that says how a text is read. The
-  reader then asks the judgement of that value by all the case's options. It asks none where the
-  constraint is on the text, since no value is judged, nor where no read of the port gives the
-  value, as where each holds the rule that is broken.
+  case's option or rule and carrying the case's `count` where it holds one, and the refusal answered
+  without raising gives the same. Every other read refuses. The judgement of the value names the
+  same too. To have the value, the reader reads the text again with the case's options, leaving out
+  each that names a constraint on the value. One that names a constraint on the text stays, and so
+  does one that says how a text is read. The reader then asks the judgement of that value by all the
+  case's options, and writes that value through every write of the parser made with them all. Each
+  write refuses as the rule of a write (below) says, in the read's order: the reader takes the
+  case's constraint, with the case's `count` where it holds one, or a refusal for a length that the
+  case sets, which the text the write would write breaks, and nothing else. For such a length it
+  compares no `count`, since the case states no text written. A hub writes no case refused for a
+  constraint on the value read whose value, written again under all the case's options, has a text
+  that breaks a length held by its default, which the case does not set. Where a format has such a
+  value, the hub states that write as a `value` case of its own, refused for that length with its
+  `count`. The hub's checker cannot see such a case, since a refused read states no value: the hub's
+  generator holds it. A length this README says counts the value is a constraint on the value as any
+  other: its value is read again and written again, and the write's `count`, of the same value, is
+  the case's. The reader asks neither where the constraint is on the text, as a length that counts
+  the text is, since no value is judged and a write chooses its own spelling, nor where no read of
+  the port gives the value, as where each holds the rule that is broken.
 - **Refused, the options.** Making the parser with the case's options is refused. This is a
   verdict alone: a case never states why options admit nothing, and the names a port gives to why
   are its own, in its language's idiom.
 - **Accepted.** Every read accepts, and the value read equals `accepted` as this README says for
   the format; the judgement of it by the case's options names nothing. Where the case holds
-  `written`, the port's writer for the format, given the value read, writes exactly that text. A
-  format that answers whether answers `true` or `false` through every read, as `accepted` states.
-- **A value.** The reader makes the port's value from `value`, as this README says, and writes it:
-  the text is exactly `written`, or the writer refuses. A writer's refusal is held to the verdict
-  alone: it is the port's own error, which need not carry the reason as data, and the reader fails
-  the case only where the value is written.
+  `written`, every write of the parser the case is asked of, given the value read, writes exactly
+  that text, but where the case is a spelling out of bounds (below). A format that answers whether
+  answers `true` or `false` through every read, as `accepted` states.
+- **A value.** The reader makes the port's value from `value`, as this README says, and writes it
+  through every write of the parser the case is asked of: each writes exactly `written`, or each
+  refuses as `refused` states. A refusal with a reason gives that reason; one with a constraint
+  names it, with the case's `count` where it holds one. A write's refusal may name an index into
+  the text it would have written, as where a value read by one format is written by a narrower
+  one; a case names none, and the reader compares none.
 
-What a read's refusal carries, by this contract, is its reason and its index, or its constraint, and
-the value of a format whose refusals carry one. A refusal holds nothing of the input, in every port,
-and is safe to log. Its message states the reason, the index, counted in the caller's own text, and
-a length or a count. No message, field or cause holds a character or an octet of the input, quoted
-or otherwise: no field returns the text, and no refusal keeps a host's error as its cause. An
-argument the caller gave, a limit, an index or a code point, is outside the rule. A caller that
-shows its text quotes it itself, with ltr8-unicode-units' quotation. The words of a message are each
-port's own, and no case states them. Raising anything else, a refusal
-of another type or reason, or any abnormal end, fails the case. A case passes when all of this
-holds. Where this README allows a port another answer, a rule that names the port's entry in the
-hub's `docs/differences.md` and allows that and nothing wider, a reader holds the port to the rule.
+**The rule of a write.** A write of a value appends a text that the same parser reads back as the
+same value. It judges the value as that read would judge the text it would write, in the read's
+order, a length first, once no writer's reason refuses it: it refuses where that read would refuse
+the text, with the refusal the read would give, and it refuses a value the format cannot spell, for
+a writer's reason (below). A writer's reason is judged first, before the lengths and every option: a
+value the form cannot spell has no text to judge, and a value past the library's range is refused
+for it whatever its text's length. So where a value read is refused for a `max`, and the text its
+write would write is shorter than the case's `min_length`, the write is refused for `min_length`. A
+write past a bound on a run of digits is refused for the reason `## The bounds of a run of digits`
+gives, with the read's kind (The kind of a write's refusal), and no index is compared. Its one
+exception is a spelling out of bounds. The cases state the rule, and the reader holds it by them and
+by the questions below.
+
+**The kind of a write's refusal.** A writer's reason, a row of `## The writer's reasons`, is given
+with the port's refusal for a value it cannot write, whose name the hub's `docs/surface.md` gives,
+whether a read has a reason of that name or not. A reason of a read that is no row of that table is
+given with the port's syntax refusal, of that reason, or with its limit refusal where this README
+lists the reason as a limit (A limit). A constraint is given with the port's constraint refusal,
+naming it, or with its limit refusal where this README lists it as a limit. No index of a write's
+refusal is compared. A write that refuses with another kind than this, or with another reason or
+constraint, fails the case, and so does one that refuses where the case states `written`, or writes
+where it states a refusal. A port that declares `write_reasons` is held to the verdict alone.
+
+**A spelling out of bounds.** A case may hold a bound that judges a text's spelling, a length or a
+run of digits, by setting it or by its default, which the text read keeps and `written` breaks: a
+duration read from `P1D` under a `max_length` of 3 is written `PT24H`. Then the write of the value
+read is refused for that bound. For a length, it is refused with the constraint the bound is named
+for, and the code points of `written` as its `count`. For a run of digits, it is refused with the
+reason this README gives the bound, and no index is compared. This README names each option of a
+format that bounds a run of digits, and the reason a run out of bounds gives, under the heading
+`## The bounds of a run of digits`, outside this contract, in a table of `Option`, `Of` and
+`Reason`: the option in backquotes, the formats, each in backquotes, and the reason, a reason of a
+read, in backquotes. The hub's checker holds the table and the bounds its `check.py` names to each
+other. A hub whose formats bound no run of digits has no such section. Where the case sets the
+bound, the parser made with the case's options but that one writes exactly `written`. Where the
+bound is a default, the reader asks of `written` the refused write alone, since the case states no
+figure to lift the default to. A length that this README says counts the value judges no spelling,
+and is no part of this exception: the value read is the value written.
+
+**A write of a text.** For every case with `input`, a port that has a write of a text asks it of
+the parser the case is asked of. Where the case is accepted, the write appends the input exactly as
+given: not `accepted`, and not `written`. Where it is refused, the write refuses as the read does,
+with the same reason and index, or the same constraint and `count`. A case with `octets` asks no
+write of a text. A write of a range of a larger text counts a refusal's index from the larger
+text's start, as a read of a range does. Which of this README's formats a port's write of a text
+answers for is the hub's `docs/surface.md`'s to say.
+
+**A write by parts.** Which parts a write takes, and in which types, is each port's own, as a
+read's value function is, and no case states them. A port that has a write by parts asks it of
+every case whose value its parts can be made from, a `value` or the value read, and holds it to the
+case's answer. Parts that make no value, as a month of 13, are the port's own to refuse.
+
+**One answer.** A refused write writes nothing: the text it appends to holds what it held before,
+and a destination of octets the octets it held. Every write a port asks of a case gives the case's
+one answer, through a host type, its parts, a destination of octets and the write of a text alike,
+and the check of a write answers true exactly where the write succeeds.
+
+**A host type that holds less than the value.** A write of a host type that holds less than the
+value, as an instant holds no offset, is asked only of the values that type holds exactly, and of
+each of those it gives the case's one answer. A value the type cannot hold exactly is no question of
+that write: the reader asks it of the port's other writes. A read into such a type is held to the
+part of `accepted` that the type holds. What the type loses, and how a caller keeps it, is in the
+hub's `docs/differences.md`, as this README says for the format.
+
+**A reader's own tests.** A port's reader proves each comparison it makes, by its own tests and
+not by the suite. For each kind of answer it compares, a test gives it a planted answer of that
+kind, wrong, in place of the port's, and the reader fails it: the verdict, the reason, the index,
+the constraint, the kind of the refusal, the count, the bound where the port's refusal carries
+one, the value read, the text written, the check of a write, and a refused write that appends to
+its sink. A comparison that no planted answer fails compares nothing.
+
+**A writer's reason** is a reason this README lists under the heading `## The writer's reasons`, and
+nothing else makes one. The hub lists there each reason a write gives for a value that no read of
+the format gives: a year past 9999 where the form has four digits, a lone surrogate in a token. A
+name is a writer's reason and a reason of a read only where it is the same fault in both, as a
+magnitude past the library's range is, and it then takes a row, and a write gives it as a writer's
+reason (The kind of a write's refusal). A reason of a read that a write gives for a value some read
+gives, as a digit the case's options bound, takes none. The list is outside this contract and apart
+from the reasons of a read, in a table of `Reason`, `Of` and `What is wrong`: the reason in
+backquotes, then the formats it is of, each in backquotes. A hub whose formats have none says
+`No format of this library has a writer's reason.` in its place. A writer's reason names no index.
+Each that a case states is a capability of its own name (Capabilities), and a reason of a read that
+is no writer's reason is none. The hub's checker holds the table to the suite: each reason is a
+writer's reason of each format its row names, a `value` of each is refused for it, but where its row
+says no case (below), and each writer's reason of a format has a row. A reason a port's write gives
+only for a host value that no value of this README's shape can state, as an offset with seconds
+where the shape holds minutes, is no writer's reason of the suite and has no row: the hub's
+`docs/differences.md` names it, and the port's own tests hold it. A value the shape can state is no
+such value, however rare: its reason takes a row and a case.
+
+A reason whose value no file of the suite can hold, as a value of more octets than a file is let be,
+has a row whose last cell begins `no case:`, with the colon, and then says why. No case states it,
+it marks no capability, and no port declares it; the hub's checker holds that no `value` is refused
+for it. Each port's own tests hold it, as the hub's `docs/adding-a-port.md` says: the greatest value
+written, the next refused for the reason, and the refusal holding nothing of the value. The checker
+cannot tell a value no file can hold from a case no one has written. The mark is for the first
+alone.
+
+**A refusal's figures** are stated by rule, and only a length's count by a key. A length's bound is
+the option the constraint names, as the case sets it or by the default this README states. A limit's
+bound is the figure of this README's list of limits (A limit). A bound on the value is the option as
+the case sets it, and so is a figure this README states of an option, as an integer's width. A
+reader holds a port's count and its bound to these where the port's refusal carries them. Every
+library's own refusal for a length carries its count beside its bound, so every port's refusal
+carries the count; a port whose refusal does not carry it yet declares `count` (Capabilities). The
+hub's checker holds a count to break its bound, and, where the length counts the text, to be the
+code points of the case's text. It cannot count the value's own unit, an identifier after its form
+or the octets an encoded text decodes to, nor the text a refused write would have written, nor a run
+of digits. It cannot judge a `value` by a bound on the value, set or by default. A hub's `check.py`
+may give a format its own means of a write, `write`, and the checker then holds every `value` case
+of the format to it, both ways: whether it is written or refused, the reason or the constraint, the
+text and the count. Without one, a `value` written past a bound on the value, as a count of seconds
+past its default `max`, passes it. What else the checker cannot see, the hub's own `check.py` holds
+where it can.
+
+What a refusal carries, by this contract, is its reason and, of a read, its index; or its
+constraint, and a length's count. A refusal
+holds nothing of the input, in every port, and is safe to log. Its message states the reason, the
+index, counted in the caller's own text, and a length or a count. No message, field or cause holds
+a character or an octet of the input, quoted or otherwise: no field returns the text, and no
+refusal keeps a host's error as its cause. An argument the caller gave, a limit, an index or a code
+point, is outside the rule. A caller that shows its text quotes it itself, with
+ltr8-unicode-units' quotation. The words of a message are each port's own, and no case states
+them. Raising anything else, a refusal of another type or reason, or any abnormal end, fails the
+case. A case passes when all of this holds. Where this README allows a port another answer, a rule
+that names the port's entry in the hub's `docs/differences.md` and allows that and nothing wider,
+a reader holds the port to the rule.
 
 ## Capabilities
 
-A capability is a question some cases ask that a port may be unable to ask. A case's content marks
-each capability it asks, and there are four kinds:
+A capability is a question some cases ask, or a part of an answer some cases state, that a port may
+be unable to give. A case's content marks each capability it asks, and there are six kinds:
 
 - `octets`: a case holding `octets`. Reading octets is optional for a port.
 - `lone_surrogates`: a case holding a text written as an array of code points, anywhere.
-- a writer's reason, named as the reason is: a `value` case refused for that reason. A port whose
-  value cannot hold what the writer refuses for that reason lacks it.
+- a writer's reason, named as the reason is: a `value` case refused for that reason, one of its
+  format's writer's reasons, a reason of a read too or not. A port whose value cannot hold what the
+  writer refuses for that reason lacks it. A `value` refused for a reason of a read that is no
+  writer's reason marks none.
+- `write_options`: a `value` case holding an option that this README's list of the writer's
+  options does not hold for its format. The list is under the heading `## The writer's options`,
+  outside this contract, in a table of `Option` and `Of`: the option in backquotes, then the
+  formats whose every port's write takes it, each in backquotes. It holds only options this README
+  listed as a writer's at version 2. A hub with none says
+  `No option of this library is a writer's.` in its place. The hub's checker holds the list and
+  the writer's options its `check.py` names to each other. A port whose write takes no options
+  lacks `write_options`.
 - a capability of the hub's own, which its README states in one sentence: what in a case's content
   marks it, and what a port lacks that cannot ask it.
+- a capability of an answer: `write_reasons`, which a `value` case that is refused marks, and
+  `count`, which a refusal holding `count` marks. A port lacks `write_reasons` whose write's
+  refusal carries no reason or constraint as data, and `count` whose refusal for a length carries
+  no count.
 
 The hub's README lists each capability a case of its suite marks, under the heading
 `## The capabilities`, in a table of one row a capability: its name in backquotes, then the number
-of cases it marks. A port declares each capability it lacks, and the hub's `docs/differences.md`
+of cases it marks. The two capabilities of an answer have their rows in every README, at 0 where
+no case marks one. A port declares each capability it lacks, and the hub's `docs/differences.md`
 states each port's declarations. A reader is given its port's declarations. It skips exactly the
-cases a declaration marks, and judges every other. A declaration that marks no case of the suite
-fails the reader, and so does a skip that no declaration marks. No other case is skipped.
+cases a declaration marks, and judges every other, but a capability of an answer skips no case: a
+reader whose port declares `write_reasons` holds every refused write, of a case or asked by a rule
+above, to the verdict alone, and one whose port declares `count` compares no count. A port may
+declare a capability of an answer whatever the suite marks, since the rules above ask refused
+writes and counts of cases that mark neither. A declaration of any other capability that marks no
+case of the suite fails the reader, and so does a skip that no declaration marks. No other case is
+skipped.
 
 ## A limit
 
@@ -264,11 +426,20 @@ it.
   `Refusal`, `Reads`, `What it holds` and `Bound` has a row for each: the reason or constraint in
   backquotes, and the formats it applies to. A hub with no limit says `No refusal of this library
   is a limit.` in its place. A second table, of `` `max_length` of ``, `Default` and `Ceiling`,
-  gives the ceiling of each format that holds a `max_length`, eight times its default.
+  gives the ceiling of each format that holds a `max_length`, eight times its default. A row's
+  first cell names its formats, each in backquotes, and may go on with `with` and options, each in
+  backquotes: its default is then a case's only where the case sets each of those options.
+- A limit is a refusal of a read: its remedy is another reader. A writer's reason that is no
+  reason of a read is no limit, and a row of one is a fault. A write refused for a limit's
+  constraint, or for a limit's reason that is no writer's reason, gives the port's limit refusal,
+  as its read does. A write that meets what a read calls a limit, where its name is a writer's
+  reason of the format, gives it as a writer's reason (The kind of a write's refusal).
 - A case refused for a limit states its refusal as any other: a `reason`, or a `constraint`.
-- A reader maps the list onto its port's kind of refusal, and the cases need no other key.
+- A reader maps the list onto its port's kind of refusal, and the cases need no other key. A
+  limit's bound is the figure the list states. A refusal for a `max_length` at its ceiling holds
+  its `count` as every refusal for a length does.
 - The hub's checker holds the list to the suite: each reason or constraint is one of each format
-  the row reads, and a case of each format is refused with it; each ceiling is eight times its
+  the row reads, and a text of each format is refused with it; each ceiling is eight times its
   default; and each format with a `max_length` has a row.
 
 ## Families
@@ -302,7 +473,9 @@ describe:
   `written` where one is allowed;
 - a value of the wrong kind: a number that is no integer, a string holding a lone surrogate, an
   array of code points holding none where a text is, an `octets` that is no lower-case base16;
-- a format, an option, a reason or a constraint this README does not list for the format;
+- a format, an option, a reason or a constraint this README does not list for the format; a writer's
+  reason that is no reason of a read of the format, beside `input` or `octets`;
+- a `count` beside a refusal that is not for a length, or a refusal for a length without one;
 - an id not of the form `FAMILY.NAME` of its file's family, or an id that appears twice.
 
 A fault in a file fails the reader. Whether it goes on to judge that file's well-formed cases is
@@ -311,9 +484,10 @@ its own choice; it judges every other file.
 ## What a reader reports
 
 A reader reports how many files it read, how many cases it ran, how many passed, how many it
-skipped for each capability its port declares, each fault with its file, and, for each case that
-failed, its id and what differed: the expected and the actual verdict, reason, index, constraint,
-value or text, and the entry point that answered so. It passes only when no case failed and the
+skipped for each capability its port declares, each capability of an answer it declares, each
+fault with its file, and, for each case that failed, its id and what differed: the expected and
+the actual verdict, reason, index, constraint, count, value or text, and the entry point that
+answered so, a write among them. It passes only when no case failed and the
 suite held no fault.
 <!-- common: end -->
 
@@ -336,7 +510,8 @@ Three formats, one for each type a field is read as: "field_type (one of "dictio
 | `item` | an Item, section 4.2.3 | section 4.1.3 |
 
 Each reads an `input`, or `octets`, and every accepted case holds `written`, the text section 4.1
-writes for the value read. Each writes a `value`. A text is one field value: a field sent as
+writes for the value read. Each writes a `value`, under the case's options as its read is (A
+write). A text is one field value: a field sent as
 several lines is read as their join, each line after the first preceded by `, `, as RFC 9110
 section 5.3 joins them ("For consistency, use comma SP."). Joining the lines is the caller's; the
 library reads one text.
@@ -430,43 +605,47 @@ UTF-8 is judged by the Unicode Standard's Table 3-7 (section 3.9), as ltr8-unico
 and a Display String's refusal points at the first octet of the first sequence that table refuses:
 the same octet as Python's `UnicodeDecodeError.start`.
 
-A writer's refusal carries a reason, and no index: it holds nothing of the value. Its reasons are
-held to the verdict alone, by the contract, and each that a case states is a capability. Seven are
-what section 4.1 refuses. The eighth, `BYTE_SEQUENCE_SIZE`, is this library's own rule: a Byte
-Sequence of more than 134,217,728 octets is refused where it is made, and section 4.1.8 has no step
-that fails (ltr8-io/ltr8-http-structuredfields#9). Its figure is ltr8-bytes' greatest
-`max_length`, 128 MiB, which that hub's suite states under The options. By the family's rule a
-format holds a write to its length bounds as it holds a read (ltr8-io-standards'
-`docs/project-model.md`, A format), and ltr8-bytes' Java `main` does so. ltr8-bytes' hub states no
-bound of a write yet: its suite's README says "Writing is not limited."
+## The writer's reasons
 
-| Reason | What the writer refuses |
-| ------ | ----------------------- |
-| `KEY` | a key that is not `lcalpha` or `*` followed by `lcalpha`, digits, `_`, `-`, `.` and `*` (4.1.1.3) |
-| `INTEGER_RANGE` | an Integer beyond 999,999,999,999,999 either way (4.1.4) |
-| `DECIMAL_RANGE` | a Decimal with more than 12 digits before the point, once rounded to three places (4.1.5) |
-| `STRING_CHARACTER` | a String with a character outside `%x20-7E` (4.1.6) |
-| `TOKEN` | a Token that is empty, or does not begin with a letter or `*`, or holds a character outside `tchar`, `:` and `/` (4.1.7) |
-| `BYTE_SEQUENCE_SIZE` | no case: no file of the suite can hold the value, a Byte Sequence made of more than 134,217,728 octets, this library's bound, whose figure is ltr8-bytes' greatest `max_length`; no step of 4.1.8 refuses it |
-| `DATE_RANGE` | a Date beyond 999,999,999,999,999 seconds either way (4.1.10) |
-| `DISPLAY_STRING_SCALAR` | a Display String holding a lone surrogate, which has no UTF-8 (4.1.11) |
+A write refuses a value that section 4.1 cannot write, for a writer's reason, and names no index:
+the refusal holds nothing of the value. Seven are what section 4.1 refuses. The eighth,
+`BYTE_SEQUENCE_SIZE`, is this library's own rule: a Byte Sequence of more than 134,217,728 octets
+is refused where it is made, and section 4.1.8 has no step that fails
+(ltr8-io/ltr8-http-structuredfields#9). Its figure is ltr8-bytes' greatest `max_length`, 128 MiB,
+which that hub's suite states under The options, with its write: "A write of more than 128 MiB of
+octets is refused for `max_length` under every option."
+
+`KEY` and `STRING_CHARACTER` are each a reason of a read too, of the same fault: a key or a String
+that section 4.2 refuses in a text, and that section 4.1 cannot spell in a value. A write gives
+each as a writer's reason (the contract's The kind of a write's refusal). The other six are a
+write's alone.
+
+| Reason | Of | What is wrong |
+| ------ | -- | ------------- |
+| `KEY` | `list`, `dictionary`, `item` | a key that is not `lcalpha` or `*` followed by `lcalpha`, digits, `_`, `-`, `.` and `*` (4.1.1.3) |
+| `INTEGER_RANGE` | `list`, `dictionary`, `item` | an Integer beyond 999,999,999,999,999 either way (4.1.4) |
+| `DECIMAL_RANGE` | `list`, `dictionary`, `item` | a Decimal with more than 12 digits before the point, once rounded to three places (4.1.5) |
+| `STRING_CHARACTER` | `list`, `dictionary`, `item` | a String with a character outside `%x20-7E` (4.1.6) |
+| `TOKEN` | `list`, `dictionary`, `item` | a Token that is empty, or does not begin with a letter or `*`, or holds a character outside `tchar`, `:` and `/` (4.1.7) |
+| `BYTE_SEQUENCE_SIZE` | `list`, `dictionary`, `item` | no case: no file of the suite can hold the value, a Byte Sequence made of more than 134,217,728 octets, this library's bound, whose figure is ltr8-bytes' greatest `max_length`; no step of 4.1.8 refuses it |
+| `DATE_RANGE` | `list`, `dictionary`, `item` | a Date beyond 999,999,999,999,999 seconds either way (4.1.10) |
+| `DISPLAY_STRING_SCALAR` | `list`, `dictionary`, `item` | a Display String holding a lone surrogate, which has no UTF-8 (4.1.11) |
 
 A writer refuses the first fault section 4.1 meets: of a Dictionary member, its key, then its
-value, then its parameters; of each parameter, its key and then its value.
+value, then its parameters; of each parameter, its key and then its value. A writer's reason is
+judged before the lengths, set or by default (A write, below).
 
 **`BYTE_SEQUENCE_SIZE` has no case.** A case of it holds a value of 134,217,729 octets, which a
 file of the suite cannot carry, so no case states it and it marks no capability. A read never meets
 it: the longest text a parser reads, 262,144 characters, holds at most 196,606 octets. Each port's
 own tests hold it in the suite's place, as `../../docs/adding-a-port.md` says, and
-`../tools/check.py` holds both of the hub's writers to the bound. Like the seven, it carries its
+`../tools/check.py` holds the hub's three writers to the bound. Like the seven, it carries its
 reason alone and no figure.
 
-It is a reason of a value, and no limit. It is refused where the value is made, as `INTEGER_RANGE`
-and `DECIMAL_RANGE` are, and no option moves it, as none moves them. A limit in this family is a
-refusal of a read: the contract's table of limits gives each the formats it `Reads` (A limit,
-above), and version 3 of the case format, merged in ltr8-io/ltr8-io-standards#104 and not yet this
-hub's, says so in words, as the manager's reading of ltr8-io/ltr8-io-standards#102 for the owner to
-confirm. So The limits still holds that no refusal of this library is a limit.
+It is a reason of a value, and no limit. No option moves it, as none moves `INTEGER_RANGE` and
+`DECIMAL_RANGE`. A limit in this family is a refusal of a read, and a writer's reason that is no
+reason of a read is none (A limit, above). So The limits holds that no refusal of this library is
+a limit.
 
 ## The imports
 
@@ -575,9 +754,11 @@ A Decimal written is held to ltr8-number's writer of an exact decimal to places,
 | `max_length` | every format | the most code points the text may hold: 32,768 where a case sets none, at least 1, at most 262,144 |
 | `min_length` | every format | the fewest code points the text may hold: 0 where a case sets none, at most `max_length` |
 
-Each is a constraint on the text's length, judged before the text is read, with no index. A
-length counts code points, and of `octets`, each well-formed character one and each maximal subpart
-of an ill-formed sequence one. Options outside those bounds build no parser.
+Each is a constraint on the text's length, judged before the text is read, with no index, and on
+a write, of the text the write would write (A write, below). A length counts code points, and of
+`octets`, each well-formed character one and each maximal subpart of an ill-formed sequence one. A
+refusal for either holds that count as its `count`. Options outside those bounds build no parser,
+and no `value` case states them.
 
 The default is 32,768 code points, the power of two above the longest field RFC 9651's least
 sizes ask alone: a Byte Sequence of 16,384 octets, 21,850 characters written. The ceiling is eight
@@ -620,6 +801,50 @@ not skipped, and asserts their number. Two cases state a figure below 0,
 `choice-length-limit.options.2` and `choice-length-limit.options.4`, and one a `max_length` of 0,
 `choice-length-limit.options.1`.
 
+## The writer's options
+
+No option of this library is a writer's.
+
+The list holds only the options this README listed as a writer's at version 2 of the case format,
+and at version 2 no format's writer took one: a `value` held no `options`. So each `value` case
+that holds `max_length` or `min_length` marks `write_options`. A write is asked under the case's
+options all the same, as a read is (A write, below).
+
+## A write
+
+A write of a value is held as the read of the text it would write, under the case's options, or
+the defaults where it holds none, by the contract's rule of a write:
+
+- **A writer's reason first.** A value section 4.1 cannot write is refused for its writer's reason,
+  whatever the lengths: before a `max_length` or a `min_length` set that its text would break, and
+  before the default `max_length` that a value of tens of thousands of characters would break
+  (`write-refusals.order.*`).
+- **Then the lengths**, `min_length` and then `max_length`, of the text the write would write, as
+  The options judges a text read. A refusal for one holds the code points of that text as its
+  `count`. Section 4.1 writes ASCII alone, so the count is the characters of the text written,
+  whatever the value holds: a Display String of `\u00fc` is written `%"%c3%bc"`, 9 code points, and
+  a Decimal of `1.0005` is written `1.0`, 3 (`choice-length-limit.write-count.*`). The bounds are
+  held at each edge: the default, 32,768, with no option (`choice-length-limit.write-default.*`);
+  a `max_length` set (`.write-set.*`) and at the ceiling (`.write-ceiling.*`); a `min_length`, the
+  empty List under a `min_length` of 1 refused with a count of 0 (`.write-least.*`).
+- **A text that reads back.** Each text written is read back under the case's options, by both of
+  the hub's derivations, to the value written, its Decimals rounded (The values).
+
+Both options are constraints on the text, and none is on the value. So no case refused for a
+constraint asks the write again of a value read, which the contract asks only of a constraint on
+the value, and no case is of a value written again past a default length.
+
+**The spellings out of bounds.** A text read within a bound of the case, set or by the default,
+may be written longer or shorter than it was read: `a=1,b` is written `a=1, b`, and `a=?1` is
+written `a`. Where the text written breaks the bound, the case is the contract's spelling out of
+bounds, and the write of the value read is refused for that bound, with the code points of
+`written` as its count. These are the suite's, and `../tools/check.py` holds the list to the suite
+both ways: `choice-length-limit.spelling.longer` `choice-length-limit.spelling.shorter`
+`choice-length-limit.spelling.decimal` `choice-length-limit.spelling.inner-list`
+`choice-length-limit.spelling.default.32769`. The last is read under the default, 32,768 code
+points, and written in 32,769. `choice-length-limit.spelling.within`, `.within-least` and
+`.default.32768` keep within their bounds.
+
 ## The limits
 
 No refusal of this library is a limit.
@@ -635,14 +860,17 @@ No capability is this hub's own. The suite marks these:
 | Capability | Cases | A port lacks it that |
 | ---------- | ----: | -------------------- |
 | `octets` | 51 | reads no octets |
-| `lone_surrogates` | 163 | holds no lone surrogate in a string |
-| `KEY` | 422 | cannot make a value its writer refuses for `KEY` |
-| `INTEGER_RANGE` | 23 | cannot make a value its writer refuses for `INTEGER_RANGE` |
-| `DECIMAL_RANGE` | 37 | cannot make a value its writer refuses for `DECIMAL_RANGE` |
-| `STRING_CHARACTER` | 75 | cannot make a value its writer refuses for `STRING_CHARACTER` |
-| `TOKEN` | 176 | cannot make a value its writer refuses for `TOKEN` |
-| `DATE_RANGE` | 16 | cannot make a value its writer refuses for `DATE_RANGE` |
-| `DISPLAY_STRING_SCALAR` | 20 | cannot make a value its writer refuses for `DISPLAY_STRING_SCALAR` |
+| `lone_surrogates` | 164 | holds no lone surrogate in a string |
+| `KEY` | 424 | cannot make a value its writer refuses for `KEY` |
+| `INTEGER_RANGE` | 25 | cannot make a value its writer refuses for `INTEGER_RANGE` |
+| `DECIMAL_RANGE` | 38 | cannot make a value its writer refuses for `DECIMAL_RANGE` |
+| `STRING_CHARACTER` | 77 | cannot make a value its writer refuses for `STRING_CHARACTER` |
+| `TOKEN` | 178 | cannot make a value its writer refuses for `TOKEN` |
+| `DATE_RANGE` | 18 | cannot make a value its writer refuses for `DATE_RANGE` |
+| `DISPLAY_STRING_SCALAR` | 21 | cannot make a value its writer refuses for `DISPLAY_STRING_SCALAR` |
+| `write_options` | 68 | writes under no option |
+| `write_reasons` | 817 | carries no reason or constraint as data in a write's refusal |
+| `count` | 59 | carries no count in a refusal for a length |
 
 ## The working group's tests
 
@@ -705,9 +933,9 @@ reads too; `../tools/check.py` holds each row to them.
 | `pad-bits-read` | Bits after a Byte Sequence's last octet are not judged (section 4.2.7: "SHOULD NOT fail"). It rests on ltr8-io/ltr8-bytes#55, point 2, which awaits the owner: under the option, bits beyond the last octet are read as with it off | Refused where they are not zero | 45 cases: `httpwg-binary.6.partially-padded` `httpwg-binary.14.non-zero-pad-bits` `byte-sequences.padding.item.9` `byte-sequences.padding.item.10` `byte-sequences.padding.item.11` `byte-sequences.padding.item.13` `byte-sequences.padding.item.14` `byte-sequences.padding.item.25` `byte-sequences.padding.item.26` `byte-sequences.padding.item.27` `byte-sequences.padding.item.29` `byte-sequences.padding.item.30` `byte-sequences.padding.list.9` `byte-sequences.padding.list.10` `byte-sequences.padding.list.11` `byte-sequences.padding.list.13` `byte-sequences.padding.list.14` `byte-sequences.padding.list.25` `byte-sequences.padding.list.26` `byte-sequences.padding.list.27` `byte-sequences.padding.list.29` `byte-sequences.padding.list.30` `byte-sequences.bits.item.1` `byte-sequences.bits.item.2` `byte-sequences.bits.item.3` `byte-sequences.bits.item.4` `byte-sequences.bits.item.5` `byte-sequences.bits.item.6` `byte-sequences.bits.item.7` `byte-sequences.bits.item.10` `byte-sequences.bits.list.1` `byte-sequences.bits.list.2` `byte-sequences.bits.list.3` `byte-sequences.bits.list.4` `byte-sequences.bits.list.5` `byte-sequences.bits.list.6` `byte-sequences.bits.list.7` `byte-sequences.bits.list.10` `imports.base64.10` `imports.base64.21` `imports.base64.22` `imports.base64.23` `imports.base64.28` `imports.base64.29` `sampled.changed.58` |
 | `extra-padding-refused` | A `=` after complete padding is refused as `BYTE_SEQUENCE_PADDING`, as ltr8-bytes refuses it. It rests on ltr8-io/ltr8-bytes#55, point 2, which awaits the owner: under the option, more `=` than complete the quantum stay refused | Read, the extra `=` dropped | 22 cases: `httpwg-binary.7.extra-padding` `byte-sequences.padding.item.12` `byte-sequences.padding.item.15` `byte-sequences.padding.item.16` `byte-sequences.padding.item.28` `byte-sequences.padding.item.31` `byte-sequences.padding.item.32` `byte-sequences.padding.list.12` `byte-sequences.padding.list.15` `byte-sequences.padding.list.16` `byte-sequences.padding.list.28` `byte-sequences.padding.list.31` `byte-sequences.padding.list.32` `imports.base64.7` `imports.base64.8` `imports.base64.20` `imports.base64.26` `imports.base64.27` `sampled.changed.89` `sampled.changed.95` `sampled.changed.104` `sampled.changed.116` |
 | `dates-to-fifteen-digits` | A Date is read to 999,999,999,999,999 seconds either way, the range of an Integer, with ltr8-datetime's bound of 15 digits | Refused outside the years 1 to 9999, the least range section 3.3.7 asks | 139 cases: `httpwg-date.9.syntactic-max-date-999-999-999-999-999` `httpwg-date.10.syntactic-min-date-999-999-999-999-999` `dates.item.6` `dates.item.8` `dates.item.32` `dates.item.33` `dates.list.6` `dates.list.8` `dates.list.32` `dates.list.33` `dates.inner.6` `dates.inner.8` `dates.inner.32` `dates.inner.33` `dates.parameter.6` `dates.parameter.8` `dates.parameter.32` `dates.parameter.33` `dates.dictionary.6` `dates.dictionary.8` `dates.dictionary.32` `dates.dictionary.33` `imports.date.5` `imports.date.6` `imports.date.7` `imports.date.8` `imports.date.13` `imports.date.14` `sampled.read.1` `sampled.read.2` `sampled.changed.2` `sampled.read.4` `sampled.changed.4` `sampled.read.8` `sampled.changed.8` `sampled.read.11` `sampled.read.12` `sampled.read.13` `sampled.read.16` `sampled.changed.16` `sampled.read.20` `sampled.read.23` `sampled.read.24` `sampled.read.25` `sampled.changed.25` `sampled.read.26` `sampled.read.28` `sampled.changed.28` `sampled.read.30` `sampled.changed.30` `sampled.read.34` `sampled.changed.34` `sampled.read.37` `sampled.changed.37` `sampled.read.38` `sampled.changed.38` `sampled.read.39` `sampled.changed.39` `sampled.read.40` `sampled.changed.40` `sampled.read.42` `sampled.read.46` `sampled.read.48` `sampled.read.49` `sampled.changed.49` `sampled.read.54` `sampled.read.55` `sampled.changed.55` `sampled.read.56` `sampled.changed.56` `sampled.read.57` `sampled.changed.57` `sampled.read.58` `sampled.changed.58` `sampled.read.60` `sampled.read.61` `sampled.changed.61` `sampled.read.63` `sampled.read.65` `sampled.read.66` `sampled.changed.66` `sampled.read.68` `sampled.read.69` `sampled.read.70` `sampled.changed.70` `sampled.read.76` `sampled.changed.76` `sampled.read.78` `sampled.changed.78` `sampled.read.79` `sampled.changed.79` `sampled.read.82` `sampled.changed.82` `sampled.read.83` `sampled.changed.83` `sampled.read.86` `sampled.changed.86` `sampled.read.88` `sampled.changed.88` `sampled.read.90` `sampled.read.93` `sampled.read.96` `sampled.read.97` `sampled.changed.97` `sampled.read.99` `sampled.changed.99` `sampled.read.100` `sampled.changed.100` `sampled.read.105` `sampled.changed.105` `sampled.read.113` `sampled.changed.113` `sampled.read.114` `sampled.changed.114` `sampled.read.118` `sampled.read.120` `sampled.read.121` `sampled.changed.121` `sampled.read.123` `sampled.changed.123` `sampled.read.126` `sampled.changed.126` `sampled.read.128` `sampled.read.130` `sampled.changed.130` `sampled.read.131` `sampled.read.132` `sampled.changed.132` `sampled.read.133` `sampled.read.136` `sampled.changed.136` `sampled.read.138` `sampled.changed.138` `sampled.read.140` `sampled.read.141` `sampled.changed.141` `sampled.read.142` `sampled.changed.142` `sampled.read.150` |
-| `structures-unbounded` | No List, Inner List, Parameters, Dictionary, key, String, Token or Byte Sequence read is bounded but by the text's length; a Byte Sequence made is bounded at 134,217,728 octets, `BYTE_SEQUENCE_SIZE` | Each refused one past RFC 9651's least size | 19 cases: `minimums.list.1025` `minimums.dictionary.1025` `minimums.string.1025` `minimums.inner-list.257` `minimums.parameters.257` `minimums.token.513` `minimums.member-key.65` `minimums.parameter-key.65` `minimums.byte-sequence.16385` `choice-length-limit.default.item.32767` `choice-length-limit.default.item.32768` `choice-length-limit.default.list.32767` `choice-length-limit.default.list.32768` `choice-length-limit.default.dictionary.32767` `choice-length-limit.default.dictionary.32768` `choice-length-limit.set.1024.1023` `choice-length-limit.set.1024.1024` `choice-length-limit.ceiling.262144` `choice-length-limit.byte-sequence.ceiling` |
+| `structures-unbounded` | No List, Inner List, Parameters, Dictionary, key, String, Token or Byte Sequence read is bounded but by the text's length; a Byte Sequence made is bounded at 134,217,728 octets, `BYTE_SEQUENCE_SIZE` | Each refused one past RFC 9651's least size | 21 cases: `minimums.list.1025` `minimums.dictionary.1025` `minimums.string.1025` `minimums.inner-list.257` `minimums.parameters.257` `minimums.token.513` `minimums.member-key.65` `minimums.parameter-key.65` `minimums.byte-sequence.16385` `choice-length-limit.default.item.32767` `choice-length-limit.default.item.32768` `choice-length-limit.default.list.32767` `choice-length-limit.default.list.32768` `choice-length-limit.default.dictionary.32767` `choice-length-limit.default.dictionary.32768` `choice-length-limit.set.1024.1023` `choice-length-limit.set.1024.1024` `choice-length-limit.ceiling.262144` `choice-length-limit.byte-sequence.ceiling` `choice-length-limit.spelling.default.32768` `choice-length-limit.spelling.default.32769` |
 | `lines-joined` | A field of several lines is read as their join with `, `, whether or not each line parses alone as the field | Section 4.2: "Parsers MAY fail when processing a field value spread across multiple field lines, when one of those lines does not parse as that field." Refused where a line alone does not parse. `httpwg-list.11`, lines `1`, an empty line and `42`, does not move: each line parses alone, the empty one as an empty List, and the join is refused either way | 3 cases: `httpwg-display-string.25.two-lines-display-string` `httpwg-string.14.two-lines-string` `rfc-examples.lines.string` |
-| `empty-written` | An empty List or Dictionary is written as the empty text (section 4.1: "do not serialize the field at all") | Refused: the caller leaves the field out | 11 cases: `httpwg-dictionary.2.empty-dictionary` `httpwg-list.2.empty-list` `empty-fields.list.1` `empty-fields.list.2` `empty-fields.list.3` `empty-fields.dictionary.1` `empty-fields.dictionary.2` `empty-fields.dictionary.3` `writes.shape.4` `writes.shape.5` `choice-length-limit.least.0.0` |
+| `empty-written` | An empty List or Dictionary is written as the empty text (section 4.1: "do not serialize the field at all") | Refused: the caller leaves the field out | 13 cases: `httpwg-dictionary.2.empty-dictionary` `httpwg-list.2.empty-list` `empty-fields.list.1` `empty-fields.list.2` `empty-fields.list.3` `empty-fields.dictionary.1` `empty-fields.dictionary.2` `empty-fields.dictionary.3` `writes.shape.4` `writes.shape.5` `choice-length-limit.least.0.0` `choice-length-limit.write-least.0.0` `choice-length-limit.write-least.1.0` |
 | `default-length` | `max_length` is 32,768 where a case sets none. Every least size of RFC 9651 read apart fits, the longest a Byte Sequence at 21,850 characters; the least Dictionary with its least keys read together, 66,559 to 69,630 characters, does not (The options) | 16,384 or 65,536; or a default that reads the least Dictionary with its least keys together. The owner decides | 3 cases: `httpwg-large-generated.10.large-byte-sequence` `minimums.byte-sequence.16384` `minimums.byte-sequence.16385` |
 
 ## The families
@@ -773,10 +1001,10 @@ lists that make it, stop the writer where one is missing.
 | [`imports`](imports.json) | 484 | The imports' issues' tables, as fields, and the texts that open like a special value |
 | [`minimums`](minimums.json) | 18 | RFC 9651's least sizes, and one past |
 | [`writes`](writes.json) | 186 | Values written, rounded and in order |
-| [`write-refusals`](write-refusals.json) | 222 | Values the writer refuses, and the first of two faults |
+| [`write-refusals`](write-refusals.json) | 234 | Values the writer refuses, the first of two faults, and a writer's reason before the lengths |
 | [`sampled`](sampled.json) | 450 | Values at random, written and read back, and texts changed |
-| [`choice-length-limit`](choice-length-limit.json) | 58 | `max_length` and `min_length`; the choice is this README's, The options |
-| Total | 8,944 | |
+| [`choice-length-limit`](choice-length-limit.json) | 135 | `max_length` and `min_length` of a read and of a write, and the spellings out of bounds; the choice is this README's, The options |
+| Total | 9,033 | |
 
 ## The tools
 
@@ -786,8 +1014,12 @@ Python 3.11 or later, and nothing outside its standard library. From `../tools/`
 python3 write_cases.py          # writes the families, and removes a file it does not write
 python3 write_cases.py --check  # writes nothing; exits 1 on a file differing, missing or stray
 python3 check.py                # the contract, the shapes, the tables, the digests, the choices,
-                                # and both writers against the writer's reasons
-python3 ltr8cases.py plant --kind answer --out DIR && python3 check.py --cases DIR
+                                # the spellings out of bounds, every value against check.py's own
+                                # write, and the three writers against the writer's reasons
+python3 check.py --cases ../cases   # the same of a directory, but its comparison with the writer
+python3 ltr8cases.py plant --kind answer --out DIR   # a copy with wrong answers, for a port
+python3 ltr8cases.py plant --kind layout --out DIR && python3 check.py --cases DIR   # exits 1
+python3 ltr8cases.py plant --kind write --out DIR && python3 check.py --cases DIR    # exits 1
 ruff check --config ruff.toml . && ruff format --config ruff.toml --check .
 ```
 
