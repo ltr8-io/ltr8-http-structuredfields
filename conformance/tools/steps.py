@@ -136,7 +136,8 @@ class Reader:
         return self.item()
 
     # 4.2.1.2: the text ends inside the Inner List, after a space or an Item: either is the part
-    # left open.
+    # left open (The choices, unclosed-after-space). The other way, step by step: after a space,
+    # step 3 parses an Item of the empty rest, which is refused at the end.
 
     def inner_list(self) -> dict:
         self.i += 1
@@ -144,6 +145,8 @@ class Reader:
         while self.i < self.n:
             self.discard_sp()
             if self.i == self.n:
+                if "item-after-space" in self.alt:
+                    self.item()
                 break
             if self.s[self.i] == ")":
                 self.i += 1

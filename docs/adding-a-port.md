@@ -69,8 +69,18 @@ reader. `conformance/cases/README.md` is all that its author needs.
   the port fetches it, in CI as on a desk. A suite that was not fetched fails the test.
 - It skips no case but those of a capability the port declares it lacks. The declaration is a row of
   [`differences.md`](differences.md), Capability declarations.
-- A wrong answer planted in a copy of the cases is shown to fail it. `ltr8cases.py plant` makes the
-  copy.
+- A wrong answer planted in a copy of the cases is shown to fail it. `ltr8cases.py plant --kind
+  answer` makes the copy, and the suite's README, The tools, has the command.
+- Its own tests prove each comparison it makes, by a planted wrong answer of each kind in place of
+  the port's, which it fails: the verdict, the reason, the index, the constraint, the kind of the
+  refusal, the count, the bound where the port's refusal carries one, the value read, the text
+  written, the check of a write, and a refused write that appends to its sink (the suite's README,
+  A reader's own tests). A comparison that no planted answer fails compares nothing.
+- A write is asked under the case's options as a read is, and refused as the read of the text it
+  would write is refused, a writer's reason first (the suite's README, A write). A port whose write
+  takes no option declares `write_options`. The library's own refusal for a length carries its
+  count beside its bound; a port whose refusal does not carry it yet declares `count`, and its
+  reader compares no count.
 - The port's own tests hold what no case states. Among them is the writer's `BYTE_SEQUENCE_SIZE`,
   whose value no file of the suite can hold (`conformance/cases/README.md`, its row of the
   writer's reasons). They hold the greatest value, a Byte Sequence of 134,217,728 octets, made and
